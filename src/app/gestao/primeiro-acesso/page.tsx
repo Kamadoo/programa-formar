@@ -17,7 +17,7 @@ export default async function Page() {
       titulo="Ative seu acesso à gestão"
       subtitulo="Informe o CPF ou o CNPJ cadastrado na sua conta. Enviaremos um código para o seu e-mail. O documento serve só para esta ativação: depois você entra com seu usuário."
       rodape={
-        <Link href="/gestao/entrar">
+        <Link href="/entrar">
           <ArrowLeft size={14} aria-hidden="true" /> Já tenho acesso
         </Link>
       }

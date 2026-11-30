@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import { Download, Search } from 'lucide-react';
+import { and, asc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { Search } from 'lucide-react';
 import { db, schema as s } from '@/db';
 import { hashCpf } from '@/lib/cripto';
 import { normalizarBusca, somenteDigitos } from '@/lib/dominio/regras';
 import { dataHoraBR } from '@/lib/dominio/datas';
-import { GerenciarServidor, ImportarPlanilha } from './Componentes';
+import { GerenciarServidor } from './Componentes';
+import { CriarContasEmLote } from '@/components/CriarContasEmLote';
 
 export const metadata: Metadata = { title: 'Base de servidores' };
 
@@ -17,11 +18,12 @@ export default async function Servidores({ searchParams }: PageProps<'/gestao/ad
   const q = String(sp.q ?? '')
     .trim()
     .slice(0, 80);
-  const situacao = sp.situacao === 'inativos' ? 'inativos' : sp.situacao === 'todos' ? 'todos' : 'ativos';
+  const situacao = (['inativos', 'todos', 'semcpf'] as const).find(v => v === sp.situacao) ?? 'ativos';
   const pagina = Math.max(1, Number(sp.p) || 1);
 
   const cond: SQL[] = [];
-  if (situacao !== 'todos') cond.push(eq(s.servidor.ativo, situacao === 'ativos'));
+  if (situacao === 'semcpf') cond.push(eq(s.servidor.ativo, true), isNull(s.servidor.cpfHash));
+  else if (situacao !== 'todos') cond.push(eq(s.servidor.ativo, situacao === 'ativos'));
   if (q.length >= 2) {
     const dig = somenteDigitos(q);
     const termo = normalizarBusca(q).replace(/[%_\\]/g, '');
@@ -62,16 +64,12 @@ export default async function Servidores({ searchParams }: PageProps<'/gestao/ad
 
   return (
     <div className="pilha g22">
-      <ImportarPlanilha />
-
       <section className="cartao" aria-labelledby="t-base">
         <div className="cartao-cabeca">
           <h2 id="t-base" className="titulo-secao">
             Servidores na base · <span className="num">{total}</span>
           </h2>
-          <a href="/gestao/admin/servidores/modelo" className="botao botao-pequeno" download>
-            <Download size={15} aria-hidden="true" /> Planilha modelo
-          </a>
+          <CriarContasEmLote tipoInicial="servidores" />
         </div>
         <form className="cartao-corpo filtros" role="search" aria-label="Filtrar servidores">
           <div className="campo cresce">
@@ -94,6 +92,7 @@ export default async function Servidores({ searchParams }: PageProps<'/gestao/ad
             <select id="f-sit" name="situacao" className="entrada" defaultValue={situacao}>
               <option value="ativos">Ativos</option>
               <option value="inativos">Desativados</option>
+              <option value="semcpf">Ativos com CPF pendente</option>
               <option value="todos">Todos</option>
             </select>
           </div>
@@ -127,8 +126,12 @@ export default async function Servidores({ searchParams }: PageProps<'/gestao/ad
                   </td>
                   <td data-rotulo="CPF · Matrícula">
                     <div className="celula-nome">
-                      <span className="num sem-quebra">{x.cpf}</span>
-                      <span className="num">Mat. {x.matricula}</span>
+                      {x.cpf ? (
+                        <span className="num sem-quebra">{x.cpf}</span>
+                      ) : (
+                        <span className="chip chip-alerta sem-quebra">CPF pendente</span>
+                      )}
+                      {x.matricula ? <span className="num">Mat. {x.matricula}</span> : null}
                     </div>
                   </td>
                   <td data-rotulo="E-mail" className="pequeno quebra-livre">
@@ -140,6 +143,8 @@ export default async function Servidores({ searchParams }: PageProps<'/gestao/ad
                         <span className="chip chip-ok">Ativo</span>
                         {x.usuario ? <span className="mono">{x.usuario}</span> : null}
                       </div>
+                    ) : !x.cpf ? (
+                      <span className="chip">Aguardando CPF</span>
                     ) : x.conta ? (
                       <span className="chip chip-alerta">Aguardando 1º acesso</span>
                     ) : (

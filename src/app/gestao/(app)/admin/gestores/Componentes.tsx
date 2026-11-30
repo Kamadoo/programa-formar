@@ -75,7 +75,7 @@ function CamposNovo({ r }: { r: Resultado }) {
       </div>
       <CamposDocumento prefixo="novo" erro={r?.erros?.documento} valor={v.documento} aoMudar={muda('documento')} />
       <BotaoEnviar rotuloCarregando="Criando…">
-        <UserPlus size={16} aria-hidden="true" /> Criar e enviar convite
+        <UserPlus size={16} aria-hidden="true" /> Criar conta
       </BotaoEnviar>
     </>
   );
@@ -192,7 +192,8 @@ export function AcoesGestor({
   temTotp,
   concluido,
   documento,
-  documentoTipo
+  documentoTipo,
+  convidado
 }: {
   id: string;
   nome: string;
@@ -202,6 +203,7 @@ export function AcoesGestor({
   concluido: boolean;
   documento: string | null;
   documentoTipo: 'cpf' | 'cnpj' | null;
+  convidado: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
@@ -229,7 +231,12 @@ export function AcoesGestor({
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          <FormAcao acao={editarGestor} rotulo={`Editar dados de ${nome}`} className="pilha g14">
+          <FormAcao
+            acao={editarGestor}
+            rotulo={`Editar dados de ${nome}`}
+            className="pilha g14"
+            aoSalvar={() => ref.current?.close()}
+          >
             {r => (
               <>
                 <input type="hidden" name="gestorId" value={id} />
@@ -299,8 +306,8 @@ export function AcoesGestor({
               <Opcao
                 id={id}
                 acao="reenviar"
-                rotulo="Reenviar convite"
-                confirmar={`Reenviar para ${nome} o e-mail de primeiro acesso?`}
+                rotulo={convidado ? 'Reenviar convite' : 'Enviar convite'}
+                confirmar={`${convidado ? 'Reenviar' : 'Enviar'} para ${nome} o e-mail de primeiro acesso?`}
               />
             )}
             {temTotp ? (

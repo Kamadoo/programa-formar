@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * Acesso do servidor ao portal:
+ * Acesso do servidor ao portal (mesmo modelo do Oficineiro+):
  * - Primeiro acesso: CPF → código no e-mail institucional → aplicativo autenticador → senha → usuário gerado automaticamente.
  * - Login: usuário + senha + código do aplicativo (ou um código de recuperação).
  * - O CPF só é usado para ativar a conta e para lembrar o usuário; nunca para entrar.
@@ -16,7 +16,7 @@ import { auditar } from '@/lib/auditoria';
 import { decifrarOuNulo, hashCpf, sha256 } from '@/lib/cripto';
 import { avisarSenhaAlterada, enfileirarCodigo, enfileirarEmail, link } from '@/lib/email';
 import { primeiroNome, somenteDigitos, usuarioCandidato, usuarioValido } from '@/lib/dominio/regras';
-import { conferirSenha, gerarHashSenha, problemaSenha } from '@/lib/auth/senha';
+import { gerarHashSenha, problemaSenha } from '@/lib/auth/senha';
 import { bloqueadoAte, limparFalhas, registrarFalha, tempoMinimo } from '@/lib/auth/limite';
 import {
   concluirSegundaEtapa,
@@ -142,6 +142,9 @@ async function garantirUsuario(servidorId: string, nomeCompleto: string, atual: 
       .where(eq(s.usuarioPortal.usuario, candidato))
       .limit(1);
     if (ja) continue;
+    // O login é único para as duas áreas: o usuário também não pode existir na gestão.
+    const [gestao] = await d.select({ id: s.gestor.id }).from(s.gestor).where(eq(s.gestor.usuario, candidato)).limit(1);
+    if (gestao) continue;
     try {
       await d.update(s.usuarioPortal).set({ usuario: candidato }).where(eq(s.usuarioPortal.servidorId, servidorId));
       return candidato;
@@ -288,41 +291,6 @@ export async function definirSenhaPrimeiroAcesso(_: Resultado, form: FormData): 
 }
 
 /* ------------------------------- login ------------------------------- */
-
-export async function entrarPortal(_: Resultado, form: FormData): Promise<Resultado> {
-  const usuario = lerUsuario(form);
-  const senha = String(form.get('senha') ?? '').slice(0, 200);
-  if (!usuario || !senha) return falha('Informe o usuário e a senha.');
-  const chave = 'portal:' + usuario;
-  if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
-
-  const r = await tempoMinimo(700, async () => {
-    const achado = usuarioValido(usuario) ? await contaPorUsuario(usuario) : null;
-    const ok = await conferirSenha(achado?.conta.senhaHash, senha);
-    return ok && achado ? achado : null;
-  });
-  if (!r) {
-    await registrarFalha(chave);
-    return falha('Usuário ou senha não conferem. Confira e tente de novo.');
-  }
-  if (testeVencido(r.sv.testeAte)) return falha('Esta conta de teste venceu.');
-  await limparFalhas(chave);
-  const lembrar = form.get('lembrar') === 'sim';
-  const d = await db();
-
-  // Conta de demonstração: entra direto, sem o aplicativo (só enquanto estiver no prazo).
-  if (r.sv.testeAte) {
-    await d.update(s.usuarioPortal).set({ ultimoLoginEm: new Date() }).where(eq(s.usuarioPortal.servidorId, r.sv.id));
-    await iniciarSessao('servidor', r.sv.id, 'completa', lembrar);
-    await auditar({ atorTipo: 'servidor', atorId: r.sv.id, acao: 'login_conta_teste', entidade: 'sessao' });
-    redirect('/portal');
-  }
-  if (!r.conta.totpSegredo || !r.conta.primeiroAcessoEm) return falha('Conclua o primeiro acesso para entrar.');
-  await encerrarSessao('servidor');
-  await iniciarSessao('servidor', r.sv.id, 'senha', lembrar);
-  await auditar({ atorTipo: 'servidor', atorId: r.sv.id, acao: 'senha_ok', entidade: 'sessao' });
-  redirect('/entrar/verificacao');
-}
 
 /** Segunda etapa do login: código do aplicativo ou um código de recuperação. */
 export async function verificarCodigoServidor(_: Resultado, form: FormData): Promise<Resultado> {

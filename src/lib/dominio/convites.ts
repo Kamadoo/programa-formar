@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { hashCpf } from '@/lib/cripto';
 import { enfileirarConvite } from '@/lib/email';
@@ -24,9 +24,17 @@ const ultimoSql = sql<Date | null>`(select max(c.criado_em) from convite_servido
 const enviosSql = sql<number>`(select count(*)::int from convite_servidor c where c.servidor_id = ${s.servidor.id})`;
 const criadoSql = sql<Date>`coalesce(${s.servidor.importadoEm}, ${s.servidor.atualizadoEm})`;
 
-/** Ativos, fora das contas de teste e que ainda não concluíram o primeiro acesso ao portal. */
+/**
+ * Ativos, fora das contas de teste, com CPF (o primeiro acesso pede o CPF) e que ainda não
+ * concluíram o primeiro acesso ao portal.
+ */
 function pendentes(): SQL {
-  return and(eq(s.servidor.ativo, true), isNull(s.servidor.testeAte), isNull(s.usuarioPortal.primeiroAcessoEm))!;
+  return and(
+    eq(s.servidor.ativo, true),
+    isNull(s.servidor.testeAte),
+    isNotNull(s.servidor.cpfHash),
+    isNull(s.usuarioPortal.primeiroAcessoEm)
+  )!;
 }
 
 function condicoes(f: FiltrosConvite): SQL {
@@ -55,7 +63,7 @@ export type ContaPendente = {
   id: string;
   nome: string;
   email: string;
-  matricula: string;
+  matricula: string | null;
   funcao: string | null;
   lotacao: string | null;
   criadoEm: Date;
@@ -142,6 +150,7 @@ export async function enviarConvites(adminId: string, ids: string[], reenviar: b
         email: s.servidor.emailInstitucional,
         ativo: s.servidor.ativo,
         testeAte: s.servidor.testeAte,
+        cpfHash: s.servidor.cpfHash,
         primeiroAcessoEm: s.usuarioPortal.primeiroAcessoEm
       })
       .from(s.servidor)
@@ -168,7 +177,7 @@ export async function enviarConvites(adminId: string, ids: string[], reenviar: b
     const r: ResumoEnvio = { enviados: 0, jaEnviados: 0, naFila: 0, indisponiveis: 0 };
     for (const id of unicos) {
       const p = pessoas.find(x => x.id === id);
-      if (!p || !p.ativo || p.testeAte || p.primeiroAcessoEm || !emailConvidavel(p.email)) {
+      if (!p || !p.ativo || p.testeAte || !p.cpfHash || p.primeiroAcessoEm || !emailConvidavel(p.email)) {
         r.indisponiveis++;
         continue;
       }

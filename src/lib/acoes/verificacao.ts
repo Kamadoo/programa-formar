@@ -40,7 +40,7 @@ const MSG_SEGREDO_ILEGIVEL =
 
 export async function ativarVerificacao(_: ResultadoAtivacao, form: FormData): Promise<ResultadoAtivacao> {
   const g = await gestorParcial();
-  if (!g) redirect('/gestao/entrar');
+  if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
   if (g.totpAtivo) redirect('/gestao/verificacao');
@@ -79,7 +79,7 @@ export async function ativarVerificacao(_: ResultadoAtivacao, form: FormData): P
 /** Depois de ver os códigos de recuperação: libera o acesso. Só vale na mesma sessão que ativou. */
 export async function concluirAtivacao() {
   const g = await gestorParcial();
-  if (!g) redirect('/gestao/entrar');
+  if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
   if (!g.totpAtivo || !(await segundaEtapaOkNestaSessao())) redirect('/gestao/verificacao');
@@ -103,7 +103,7 @@ async function d_login(gestorId: string) {
 /** Login: segunda etapa com o código do aplicativo ou um código de recuperação. */
 export async function verificarSegundaEtapa(_: Resultado, form: FormData): Promise<Resultado> {
   const g = await gestorParcial();
-  if (!g) redirect('/gestao/entrar');
+  if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
   if (!g.totpAtivo) redirect('/gestao/verificacao');
@@ -162,7 +162,7 @@ export async function verificarSegundaEtapa(_: Resultado, form: FormData): Promi
 
 export async function cancelarVerificacao() {
   await encerrarSessao('gestor');
-  redirect('/gestao/entrar');
+  redirect('/entrar');
 }
 
 /** Minha conta: gera novos códigos de recuperação (pede o código atual do aplicativo). */

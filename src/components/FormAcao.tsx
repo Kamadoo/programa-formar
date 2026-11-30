@@ -17,6 +17,8 @@ type Props = {
   rotuloConfirmar?: string;
   perigo?: boolean;
   rotulo?: string;
+  /** Chamado quando a ação dá certo (ex.: fechar a caixa de diálogo). */
+  aoSalvar?: () => void;
 };
 
 /** Formulário ligado a uma Server Action, com estado de envio, confirmação e aviso de resultado. */
@@ -28,7 +30,8 @@ export function FormAcao({
   confirmar,
   rotuloConfirmar = 'Confirmar',
   perigo,
-  rotulo
+  rotulo,
+  aoSalvar
 }: Props) {
   const avisar = useAvisar();
   // O aviso é disparado aqui (e não num efeito) porque a linha que originou a ação
@@ -36,6 +39,7 @@ export function FormAcao({
   const [resultado, enviar] = useActionState(async (anterior: Resultado, dados: FormData) => {
     const r = await acao(anterior, dados);
     avisar?.(r);
+    if (r?.ok) aoSalvar?.();
     return r;
   }, null);
   const ref = useRef<HTMLFormElement>(null);

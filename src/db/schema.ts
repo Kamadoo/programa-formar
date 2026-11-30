@@ -32,10 +32,13 @@ export const servidor = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     nomeCompleto: text('nome_completo').notNull(),
     nomeBusca: text('nome_busca').notNull(), // minúsculas, sem acentos — para a busca por nome
-    cpfHash: text('cpf_hash').notNull(),
-    cpfCifrado: text('cpf_cifrado').notNull(),
-    cpfMascara: text('cpf_mascara').notNull(), // ***.456.789-** (pode ser exibido)
-    matricula: text('matricula').notNull(),
+    // Opcionais: a base da SEMED traz CPFs ainda em verificação. Sem CPF o servidor pode ser
+    // vinculado a formações, mas não faz o primeiro acesso ao portal nem recebe convite.
+    cpfHash: text('cpf_hash'),
+    cpfCifrado: text('cpf_cifrado'),
+    cpfMascara: text('cpf_mascara'), // ***.456.789-** (pode ser exibido)
+    // Opcional: a base da SEMED não traz matrícula (e o número não é fixo). Quando houver, é única.
+    matricula: text('matricula'),
     emailInstitucional: text('email_institucional').notNull(),
     funcao: text('funcao'),
     lotacao: text('lotacao'),
@@ -390,4 +393,20 @@ export const conviteServidor = pgTable(
     criadoEm: criadoEm()
   },
   t => [index('convite_servidor_idx').on(t.servidorId, t.criadoEm)]
+);
+
+/** Convites de primeiro acesso enviados às contas da gestão (manual, pelo administrador). */
+export const conviteGestor = pgTable(
+  'convite_gestor',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    gestorId: uuid('gestor_id')
+      .notNull()
+      .references(() => gestor.id, { onDelete: 'cascade' }),
+    enviadoPor: uuid('enviado_por').references(() => gestor.id, { onDelete: 'set null' }),
+    emailId: uuid('email_id'), // sem chave estrangeira: a fila é limpa depois de 30/90 dias
+    reenvio: boolean('reenvio').notNull().default(false),
+    criadoEm: criadoEm()
+  },
+  t => [index('convite_gestor_idx').on(t.gestorId, t.criadoEm)]
 );

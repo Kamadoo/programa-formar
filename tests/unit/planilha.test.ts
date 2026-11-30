@@ -31,7 +31,7 @@ describe('planilha de servidores', () => {
   });
 
   it('acusa colunas obrigatórias que faltam', () => {
-    expect(mapearColunas(['Nome', 'CPF']).faltando).toEqual(['matricula', 'email']);
+    expect(mapearColunas(['Nome', 'CPF']).faltando).toEqual(['email']);
   });
 
   it('recupera zeros à esquerda perdidos pelo Excel', () => {
@@ -43,5 +43,40 @@ describe('planilha de servidores', () => {
     });
     expect(v[0].cpf).toBe('52998224725');
     expect(v[0].matricula).toBe('458');
+  });
+
+  it('aceita planilha sem matrícula, lê Perfil como função e reconhece subdomínios da SEMED', () => {
+    const { cabecalhos, linhas } = lerCsv(
+      'Nome completo;CPF;E-mail institucional;Lotação;Perfil\nZé Teste;529.982.247-25;21415@prof.serraclara.example;EM X;Professor\n'
+    );
+    const { mapa, faltando } = mapearColunas(cabecalhos);
+    expect(faltando).toEqual([]);
+    const [l] = validarLinhas(linhas, mapa);
+    expect(l).toMatchObject({ erro: null, aviso: null, matricula: null, funcao: 'Professor' });
+  });
+
+  it('aceita CPF em branco (pendente) sem acusar repetição entre linhas vazias', () => {
+    const { cabecalhos, linhas } = lerCsv(
+      [
+        'Nome completo;CPF;E-mail institucional',
+        'Zé Teste;;ze@prof.serraclara.example',
+        'Lia Teste;;lia@prof.serraclara.example',
+        'Rui Teste;123;rui@prof.serraclara.example'
+      ].join('\n') + '\n'
+    );
+    const v = validarLinhas(linhas, mapearColunas(cabecalhos).mapa);
+    expect(v[0]).toMatchObject({ erro: null, cpf: '', cpfMascara: 'Pendente' });
+    expect(v[0].aviso).toMatch(/CPF pendente/);
+    expect(v[1].erro).toBeNull();
+    expect(v[2].erro).toBe('CPF inválido');
+  });
+
+  it('aceita os três domínios institucionais e avisa os demais', () => {
+    const { cabecalhos, linhas } = lerCsv(
+      'Nome completo;CPF;E-mail institucional\nAna Um;529.982.247-25;ana@edu.serraclara.example\n' +
+        'Bia Dois;111.444.777-35;bia@prefeitura.serraclara.example\nCaio Tres;123.456.789-09;caio@prefeitura.serraclara.example.com\n'
+    );
+    const v = validarLinhas(linhas, mapearColunas(cabecalhos).mapa);
+    expect(v.map(l => l.aviso)).toEqual([null, null, expect.stringMatching(/domínio/)]);
   });
 });

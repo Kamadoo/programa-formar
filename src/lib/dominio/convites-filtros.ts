@@ -15,7 +15,11 @@ export const ROTULO_SITUACAO: Record<SituacaoConvite, string> = {
 export type FiltroConvite = 'todos' | 'nunca' | 'enviado' | 'enviado7' | 'falhou' | 'na_fila';
 export type FiltroCriacao = 'qualquer' | '7' | '30' | 'mais30';
 
+/** Quem aparece na aba Convites: servidores (portal) ou contas da gestão. */
+export type TipoConta = 'servidores' | 'gestao';
+
 export type FiltrosConvite = {
+  tipo: TipoConta;
   q: string;
   lotacao: string;
   funcao: string;
@@ -38,6 +42,7 @@ export function lerFiltrosConvite(sp: Record<string, string | string[] | undefin
   const convite = texto(sp.convite, 20) as FiltroConvite;
   const criacao = texto(sp.criacao, 10) as FiltroCriacao;
   return {
+    tipo: texto(sp.tipo, 10) === 'gestao' ? 'gestao' : 'servidores',
     q: texto(sp.q, 80),
     lotacao: texto(sp.lotacao, 200),
     funcao: texto(sp.funcao, 200),

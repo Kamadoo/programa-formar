@@ -182,7 +182,7 @@ export async function gerarListaPresenca(det: DetalheFormacao): Promise<Uint8Arr
       });
       page.drawText(p.cpfMascara, { x: M + 5, y: yb - 21.5, size: 5.2, font: f.regular, color: CINZA });
       celula(page, M + colNome, topo, colMat, altLinha);
-      page.drawText(p.matricula, {
+      page.drawText(p.matricula ?? '', {
         x: M + colNome + 5,
         y: yb - altLinha / 2 - 2.4,
         size: 7,

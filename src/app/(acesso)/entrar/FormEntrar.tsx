@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { entrarPortal } from '@/lib/acoes/portal-acesso';
+import { entrar } from '@/lib/acoes/auth';
 import { BotaoEnviar } from '@/components/FormAcao';
 import css from '../acesso.module.css';
 import { CampoLembrar } from '../CampoLembrar';
 import { CampoSenha } from '../Campos';
 
 export function FormEntrar() {
-  const [r, enviar] = useActionState(entrarPortal, null);
+  const [r, enviar] = useActionState(entrar, null);
   const erro = r && !r.ok ? r.mensagem : null;
 
   return (

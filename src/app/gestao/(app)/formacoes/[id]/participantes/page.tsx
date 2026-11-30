@@ -56,7 +56,7 @@ export default async function Participantes({ params }: PageProps<'/gestao/forma
                       </div>
                     </td>
                     <td className="num sem-quebra">{p.cpfMascara}</td>
-                    <td className="num">{p.matricula}</td>
+                    <td className="num">{p.matricula ?? '—'}</td>
                     <td className="pequeno">{p.email}</td>
                     <td>
                       <span className="chip chip-ok">Acesso liberado</span>

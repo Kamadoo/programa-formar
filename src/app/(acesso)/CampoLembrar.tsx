@@ -1,6 +1,6 @@
 import css from './acesso.module.css';
 
-/** Opção "Manter conectado" dos formulários de login. */
+/** Opção "Manter conectado" dos formulários de login (mesmo padrão do Oficineiro+). */
 export function CampoLembrar() {
   return (
     <label className={css.lembrar}>

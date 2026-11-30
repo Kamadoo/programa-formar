@@ -14,7 +14,8 @@ export function MoldeAcesso({
   subtitulo,
   etapa,
   rodape,
-  gestao = false
+  gestao = false,
+  geral = false
 }: {
   children: ReactNode;
   titulo: string;
@@ -24,6 +25,8 @@ export function MoldeAcesso({
   /** Links secundários (validar certificado, acesso da gestão…). */
   rodape?: ReactNode;
   gestao?: boolean;
+  /** Tela de entrada única (servidor e gestão). */
+  geral?: boolean;
 }) {
   return (
     <>
@@ -32,9 +35,15 @@ export function MoldeAcesso({
         <section className={css.marca} aria-label="Sobre o Programa Formar">
           <MarcaFormar variante="empilhada" altura={84} className={css.logoGrande} />
           <div className={css.marcaTexto}>
-            <span className={css.selo}>{gestao ? 'Gestão de formações' : 'Portal do servidor'}</span>
+            <span className={css.selo}>
+              {geral ? 'Programa Formar' : gestao ? 'Gestão de formações' : 'Portal do servidor'}
+            </span>
             <p className={css.chamada}>
-              {gestao ? (
+              {geral ? (
+                <>
+                  Formações, presença e <em>certificados</em> num só lugar.
+                </>
+              ) : gestao ? (
                 <>
                   Formações, presença e <em>certificados</em> sem papelada.
                 </>
@@ -45,9 +54,11 @@ export function MoldeAcesso({
               )}
             </p>
             <p className={css.descricao}>
-              {gestao
-                ? 'Área do núcleo de formação da Secretaria Municipal de Educação.'
-                : 'Acompanhe a frequência, baixe seus certificados e confira a autenticidade de cada um.'}
+              {geral
+                ? 'Servidores e núcleo de formação da Secretaria Municipal de Educação entram por aqui.'
+                : gestao
+                  ? 'Área do núcleo de formação da Secretaria Municipal de Educação.'
+                  : 'Acompanhe a frequência, baixe seus certificados e confira a autenticidade de cada um.'}
             </p>
           </div>
           <div className={css.assinaturaMarca}>

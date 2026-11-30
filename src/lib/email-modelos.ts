@@ -148,7 +148,7 @@ export function emailSenhaAlterada(opcoes: { nome: string; quando: Date; siteUrl
     dateStyle: 'long',
     timeStyle: 'short'
   });
-  const recuperar = new URL(area === 'portal' ? '/esqueci-senha' : '/gestao/entrar', siteUrl).toString();
+  const recuperar = new URL(area === 'portal' ? '/esqueci-senha' : '/entrar', siteUrl).toString();
   const corpo =
     paragrafo(`Olá, ${esc(nome)}.`) +
     paragrafo(
