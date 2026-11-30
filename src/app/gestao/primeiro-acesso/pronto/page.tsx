@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Acesso ativado · Gestão' };
 
 export default async function Page() {
   const g = await gestorAtual();
-  if (!g) redirect('/gestao/entrar');
+  if (!g) redirect('/entrar');
   return (
     <MoldeAcesso
       gestao

@@ -41,7 +41,7 @@ export function proxy(request: NextRequest) {
     !pathname.startsWith('/gestao/primeiro-acesso');
   const precisaServidor = pathname.startsWith('/portal');
   if (precisaGestor && !request.cookies.has(COOKIE_GESTOR)) {
-    return NextResponse.redirect(new URL('/gestao/entrar', request.url));
+    return NextResponse.redirect(new URL('/entrar', request.url));
   }
   if (precisaServidor && !request.cookies.has(COOKIE_SERVIDOR)) {
     return NextResponse.redirect(new URL('/entrar', request.url));

@@ -16,7 +16,7 @@ export default async function LayoutPortal({ children }: LayoutProps<'/portal'>)
         inicio="/portal"
         area="Portal do servidor"
         nome={s.nome}
-        detalhe={s.usuario ? `Usuário ${s.usuario}` : `Matrícula ${s.matricula}`}
+        detalhe={s.usuario ? `Usuário ${s.usuario}` : s.matricula ? `Matrícula ${s.matricula}` : undefined}
         conta="/portal/conta"
         sair={sairPortal}
         abas={[

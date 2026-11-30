@@ -45,7 +45,7 @@ Presença lançada por encontro, com frequência calculada na hora e certificado
   </tr>
   <tr>
     <td><img src="docs/imagens/12-validacao.png" alt="Validação pública de certificado"><br><sub><b>Validação pública</b>: qualquer pessoa confere a autenticidade pelo código.</sub></td>
-    <td><img src="docs/imagens/01-entrada-gestao.png" alt="Tela de entrada da gestão"><br><sub><b>Acesso</b>: usuário, senha e verificação em duas etapas obrigatória.</sub></td>
+    <td><img src="docs/imagens/01-entrada-gestao.png" alt="Tela de entrada"><br><sub><b>Acesso</b>: uma só entrada para gestão e servidores, com usuário, senha e verificação em duas etapas.</sub></td>
   </tr>
 </table>
 

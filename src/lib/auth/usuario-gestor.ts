@@ -5,6 +5,7 @@ import { usuarioCandidato } from '@/lib/dominio/regras';
 
 /**
  * Usuário de login da gestão, pela mesma regra do portal: maria.silva, maria.silva2…
+ * Único entre gestão e portal, porque as duas áreas entram pela mesma tela.
  * Gerado ao criar a conta (convite do administrador, `npm run admin`, seed e contas de teste) e não muda depois.
  */
 export async function usuarioLivreGestor(nome: string): Promise<string> {
@@ -12,7 +13,14 @@ export async function usuarioLivreGestor(nome: string): Promise<string> {
   for (let n = 1; n < 1000; n++) {
     const candidato = usuarioCandidato(nome, n);
     const [ja] = await d.select({ id: s.gestor.id }).from(s.gestor).where(eq(s.gestor.usuario, candidato)).limit(1);
-    if (!ja) return candidato;
+    if (ja) continue;
+    // O login é único para as duas áreas: o usuário também não pode existir no portal do servidor.
+    const [portal] = await d
+      .select({ id: s.usuarioPortal.servidorId })
+      .from(s.usuarioPortal)
+      .where(eq(s.usuarioPortal.usuario, candidato))
+      .limit(1);
+    if (!portal) return candidato;
   }
   throw new Error('Não foi possível gerar o usuário.');
 }

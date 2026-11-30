@@ -122,5 +122,5 @@ export async function definirSenhaGestor(_: Resultado, form: FormData): Promise<
   });
   await encerrarTodasSessoes('gestor', t.gestorId);
   await encerrarSessao('gestor');
-  redirect('/gestao/entrar?senha=ok');
+  redirect('/entrar?senha=ok');
 }

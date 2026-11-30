@@ -145,7 +145,7 @@ export type GestorParcial = GestorAtual & { totpAtivo: boolean; cadastroConcluid
 export type ServidorAtual = {
   id: string;
   nome: string;
-  matricula: string;
+  matricula: string | null;
   usuario: string | null;
   funcao: string | null;
   lotacao: string | null;
@@ -202,7 +202,7 @@ export const servidorAtual = cache(async (): Promise<ServidorAtual | null> => {
 /** Use no topo de toda página, ação e rota da gestão. Exige a verificação em duas etapas concluída. */
 export async function exigirGestor(): Promise<GestorAtual> {
   const g = await gestorAtual();
-  if (!g) redirect('/gestao/entrar');
+  if (!g) redirect('/entrar');
   return g;
 }
 

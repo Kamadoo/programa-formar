@@ -1,0 +1,1 @@
+ALTER TABLE "servidor" ALTER COLUMN "matricula" DROP NOT NULL;

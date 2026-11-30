@@ -25,7 +25,8 @@ export default async function Presenca({ params }: PageProps<'/gestao/formacoes/
             Presença
           </h2>
           <p className="pequeno texto-3">
-            {d.realizados} de {d.totalEncontros} encontros realizados. Clique em P ou F para corrigir.
+            {d.realizados} de {d.totalEncontros} encontros realizados. Clique na caixinha do encontro para marcar
+            presença ou falta.
           </p>
         </div>
         <div className="linha">
@@ -87,6 +88,7 @@ export default async function Presenca({ params }: PageProps<'/gestao/formacoes/
       ) : (
         <GradePresenca
           formacaoId={id}
+          lancavelId={proximo && !futuro ? proximo.id : null}
           freqMinima={d.freqMinima}
           encontros={d.encontros.map(e => ({
             id: e.id,

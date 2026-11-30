@@ -23,7 +23,7 @@ export default async function Conta({ searchParams }: PageProps<'/portal/conta'>
                 Usuário <strong className="mono">{s.usuario}</strong>
               </>
             ) : (
-              `Matrícula ${s.matricula}`
+              s.matricula && `Matrícula ${s.matricula}`
             )}
             {s.lotacao ? ` · ${s.lotacao}` : ''}
           </p>
@@ -40,7 +40,7 @@ export default async function Conta({ searchParams }: PageProps<'/portal/conta'>
           Trocar senha
         </h2>
         <p className="pequeno texto-3">Trocar a senha encerra as sessões abertas em outros aparelhos.</p>
-        <FormTrocarSenha acao={trocarSenhaServidor} usuario={s.usuario ?? s.matricula} />
+        <FormTrocarSenha acao={trocarSenhaServidor} usuario={s.usuario ?? s.matricula ?? ''} />
       </section>
       <section className="cartao cartao-corpo pilha g14 largura-form" aria-labelledby="t-codigos">
         <h2 id="t-codigos" className="titulo-secao">

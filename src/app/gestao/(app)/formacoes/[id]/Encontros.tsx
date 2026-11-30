@@ -81,7 +81,7 @@ function EditarEncontro({ formacaoId, e, admin }: { formacaoId: string; e: Encon
         <Pencil size={16} aria-hidden="true" />
       </button>
       <dialog ref={ref} className="dialogo" aria-labelledby={`ed-${e.id}`}>
-        <FormAcao acao={alterarEncontro} className="pilha g14">
+        <FormAcao acao={alterarEncontro} className="pilha g14" aoSalvar={() => ref.current?.close()}>
           {r => (
             <>
               <div className="linha entre">

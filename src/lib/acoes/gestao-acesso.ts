@@ -223,7 +223,7 @@ export async function concluirAutenticadorPrimeiroAcesso() {
 
 export async function cancelarPrimeiroAcessoGestor() {
   await encerrarSessao('gestor');
-  redirect('/gestao/entrar');
+  redirect('/entrar');
 }
 
 /* ----------------------------- passo 3 ------------------------------ */

@@ -5,6 +5,7 @@ import { emailConvite } from '@/lib/email-modelos';
 describe('convites de primeiro acesso', () => {
   it('lê os filtros da URL e descarta valores fora da lista', () => {
     expect(lerFiltrosConvite({})).toEqual({
+      tipo: 'servidores',
       q: '',
       lotacao: '',
       funcao: '',
@@ -14,6 +15,8 @@ describe('convites de primeiro acesso', () => {
     });
     const f = lerFiltrosConvite({ q: '  maria ', convite: 'enviado7', criacao: '30', p: '3', lotacao: 'EM Centro' });
     expect(f).toMatchObject({ q: 'maria', convite: 'enviado7', criacao: '30', pagina: 3, lotacao: 'EM Centro' });
+    expect(lerFiltrosConvite({ tipo: 'gestao' }).tipo).toBe('gestao');
+    expect(lerFiltrosConvite({ tipo: 'admin' }).tipo).toBe('servidores');
     expect(lerFiltrosConvite({ convite: "x'; drop", criacao: '999', p: '-4' })).toMatchObject({
       convite: 'todos',
       criacao: 'qualquer',

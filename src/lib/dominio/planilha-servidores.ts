@@ -5,7 +5,16 @@
 import { cpfValido, mascararCpf, normalizarBusca, somenteDigitos } from './regras';
 
 export const MAX_LINHAS = 5000;
-export const DOMINIO_INSTITUCIONAL = 'edu.serraclara.example';
+/** Domínios dos e-mails da SEMED: servidores e professores. Qualquer outro gera aviso na importação. */
+export const DOMINIOS_INSTITUCIONAIS = [
+  'edu.serraclara.example',
+  'prof.serraclara.example',
+  'prefeitura.serraclara.example'
+];
+
+export function emailInstitucional(email: string): boolean {
+  return DOMINIOS_INSTITUCIONAIS.includes(email.split('@')[1] ?? '');
+}
 
 export type LinhaBruta = Record<string, unknown>;
 
@@ -14,7 +23,7 @@ export type LinhaValidada = {
   nome: string;
   cpf: string; // só dígitos (nunca sai para o navegador)
   cpfMascara: string;
-  matricula: string;
+  matricula: string | null;
   email: string;
   funcao: string | null;
   lotacao: string | null;
@@ -27,7 +36,7 @@ const COLUNAS = {
   cpf: /^cpf/,
   matricula: /^(matricula|mat\b|masp)/,
   email: /(e-?mail|email)/,
-  funcao: /^(funcao|cargo)/,
+  funcao: /^(funcao|cargo|perfil)/,
   lotacao: /^(lotacao|escola|unidade|setor)/
 };
 
@@ -39,7 +48,7 @@ export function mapearColunas(cabecalhos: string[]): { mapa: MapaColunas; faltan
     const achada = cabecalhos.find(c => re.test(normalizarBusca(c)));
     if (achada) mapa[campo] = achada;
   }
-  const faltando = (['nome', 'cpf', 'matricula', 'email'] as const).filter(c => !mapa[c]);
+  const faltando = (['nome', 'cpf', 'email'] as const).filter(c => !mapa[c]);
   return { mapa, faltando };
 }
 
@@ -62,32 +71,39 @@ export function validarLinhas(linhas: LinhaBruta[], mapa: MapaColunas): LinhaVal
     const n = i + 2;
     const nome = texto(r[mapa.nome!]);
     const cpf = digitos(r[mapa.cpf!], 11);
-    const matricula = digitos(r[mapa.matricula!]);
+    const matricula = mapa.matricula ? digitos(r[mapa.matricula]) || null : null;
     const email = texto(r[mapa.email!]).toLowerCase();
     const funcao = mapa.funcao ? texto(r[mapa.funcao]) || null : null;
     const lotacao = mapa.lotacao ? texto(r[mapa.lotacao]) || null : null;
 
     let erro: string | null = null;
     if (nome.length < 3 || nome.length > 160) erro = 'Nome inválido';
-    else if (!cpfValido(cpf)) erro = 'CPF inválido';
-    else if (!matricula || matricula.length > 12) erro = 'Matrícula inválida';
+    // CPF vazio é aceito (ainda em verificação): o servidor entra com o CPF pendente.
+    else if (cpf && !cpfValido(cpf)) erro = 'CPF inválido';
+    else if (matricula && matricula.length > 12) erro = 'Matrícula inválida';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) erro = 'E-mail inválido';
-    else if (vistosCpf.has(cpf)) erro = `CPF repetido na linha ${vistosCpf.get(cpf)}`;
-    else if (vistosMat.has(matricula)) erro = `Matrícula repetida na linha ${vistosMat.get(matricula)}`;
+    else if (cpf && vistosCpf.has(cpf)) erro = `CPF repetido na linha ${vistosCpf.get(cpf)}`;
+    else if (matricula && vistosMat.has(matricula)) erro = `Matrícula repetida na linha ${vistosMat.get(matricula)}`;
     else if (vistosEmail.has(email)) erro = `E-mail repetido na linha ${vistosEmail.get(email)}`;
     else if ((funcao?.length ?? 0) > 160 || (lotacao?.length ?? 0) > 160) erro = 'Função ou lotação muito longa';
 
     if (!erro) {
-      vistosCpf.set(cpf, n);
-      vistosMat.set(matricula, n);
+      if (cpf) vistosCpf.set(cpf, n);
+      if (matricula) vistosMat.set(matricula, n);
       vistosEmail.set(email, n);
     }
-    const aviso = !erro && !email.endsWith('@' + DOMINIO_INSTITUCIONAL) ? 'E-mail fora do domínio institucional' : null;
+    const avisos = erro
+      ? []
+      : [
+          ...(cpf ? [] : ['CPF pendente: sem primeiro acesso até ser preenchido']),
+          ...(emailInstitucional(email) ? [] : ['E-mail fora do domínio institucional'])
+        ];
+    const aviso = avisos.length ? avisos.join(' · ') : null;
     return {
       n,
       nome,
       cpf,
-      cpfMascara: cpf.length === 11 ? mascararCpf(cpf) : '—',
+      cpfMascara: cpf.length === 11 ? mascararCpf(cpf) : cpf ? '—' : 'Pendente',
       matricula,
       email,
       funcao,

@@ -149,7 +149,7 @@ export type ServidorEncontrado = {
   id: string;
   nome: string;
   cpfMascara: string;
-  matricula: string;
+  matricula: string | null;
   email: string;
   funcao: string | null;
   lotacao: string | null;
@@ -212,8 +212,10 @@ export async function alternarPresenca(
   const g = await exigirGestor();
   if (![formacaoId, participacaoId, encontroId].every(x => uuid.safeParse(x).success)) return falha('Dados inválidos.');
   return tratar(async () => {
-    await definirPresenca(formacaoId, participacaoId, encontroId, Boolean(presente), g.id);
+    const { lancouEncontro } = await definirPresenca(formacaoId, participacaoId, encontroId, Boolean(presente), g.id);
     revalidarFormacao(formacaoId);
+    if (lancouEncontro)
+      return sucesso(`Encontro E${lancouEncontro} lançado. Quem não for marcado nele fica com falta.`);
     return sucesso(presente ? 'Presença registrada.' : 'Falta registrada.');
   });
 }

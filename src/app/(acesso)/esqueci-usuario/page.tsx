@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <MoldeAcesso
       titulo="Recuperar o usuário"
-      subtitulo="Informe seu CPF. Enviaremos seu usuário para o e-mail institucional."
+      subtitulo="Informe seu CPF. Enviaremos seu usuário para o e-mail institucional. Equipe da gestão: peça ao administrador um novo acesso."
       rodape={
         <Link href="/entrar">
           <ArrowLeft size={14} aria-hidden="true" /> Voltar para entrar

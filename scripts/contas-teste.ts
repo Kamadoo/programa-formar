@@ -92,7 +92,7 @@ async function criar() {
 
   const dataBr = ate.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   console.log('\nContas de teste criadas (anote agora: as senhas não aparecem de novo).\n');
-  console.log('  Gestão   → https://programaformar.example/gestao/entrar');
+  console.log('  Gestão   → https://programaformar.example/entrar');
   console.log(`             usuário ${usuarioGestor}   senha ${senhaGestor}`);
   console.log('  Portal   → https://programaformar.example/entrar');
   console.log(`             usuário maria.silva   senha ${senhaPortal}`);

@@ -19,7 +19,7 @@ type Encontro = { id: string; ordem: number; data: string; modulo: string; reali
 type Linha = {
   participacaoId: string;
   nome: string;
-  matricula: string;
+  matricula: string | null;
   status: StatusParticipacao;
   presencas: Record<string, boolean>;
 };
@@ -28,9 +28,12 @@ export function GradePresenca({
   formacaoId,
   encontros,
   linhas,
-  freqMinima
+  freqMinima,
+  lancavelId
 }: {
   formacaoId: string;
+  /** Próximo encontro que já pode ser lançado: a caixinha dele também é clicável. */
+  lancavelId: string | null;
   encontros: Encontro[];
   linhas: Linha[];
   freqMinima: number;
@@ -49,7 +52,7 @@ export function GradePresenca({
     iniciar(async () => {
       mudar({ p: l.participacaoId, e: e.id, v: novo });
       const r = await alternarPresenca(formacaoId, l.participacaoId, e.id, novo);
-      if (r && !r.ok) avisar?.(r);
+      if (r && (!r.ok || !e.realizado)) avisar?.(r);
     });
   }
 
@@ -57,7 +60,7 @@ export function GradePresenca({
     <div className="tabela-rolagem">
       <table className={`tabela ${css.grade}`}>
         <caption className="sr-only">
-          Presença por encontro. P = presente, F = falta. Clique numa célula de encontro realizado para alternar.
+          Presença por encontro. P = presente, F = falta. Clique numa célula do encontro para marcar ou alternar.
         </caption>
         <thead>
           <tr>
@@ -88,16 +91,30 @@ export function GradePresenca({
                 <th scope="row" className={css.fixa}>
                   <div className="celula-nome">
                     <strong>{l.nome}</strong>
-                    <span>Mat. {l.matricula}</span>
+                    {l.matricula ? <span>Mat. {l.matricula}</span> : null}
                   </div>
                 </th>
                 {encontros.map(e => {
-                  if (!e.realizado) {
+                  if (!e.realizado && e.id === lancavelId && mapa[l.participacaoId]?.[e.id] === undefined) {
+                    return (
+                      <td key={e.id} className="centro">
+                        <button
+                          type="button"
+                          className={`${css.cel} ${css.agendado} ${css.clicavel}`}
+                          onClick={() => clicar(l, e)}
+                          title="Marcar presença"
+                          aria-label={`${l.nome}, E${e.ordem} (${dataCurta(e.data)}): sem registro. Marcar presença.`}
+                        />
+                      </td>
+                    );
+                  }
+                  if (!e.realizado && e.id !== lancavelId) {
                     return (
                       <td key={e.id} className="centro">
                         <span
                           className={`${css.cel} ${css.agendado}`}
                           role="img"
+                          title={`Agendado para ${dataCurta(e.data)}`}
                           aria-label={`E${e.ordem}: agendado`}
                         />
                       </td>

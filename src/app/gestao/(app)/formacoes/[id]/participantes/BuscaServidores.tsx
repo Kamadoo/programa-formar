@@ -99,7 +99,7 @@ export function BuscaServidores({ formacaoId, encerrada }: { formacaoId: string;
                       <span>{[s.funcao, s.lotacao].filter(Boolean).join(' · ')}</span>
                     </div>
                     <span className="num pequeno texto-2">{s.cpfMascara}</span>
-                    <span className="num pequeno texto-2">Mat. {s.matricula}</span>
+                    {s.matricula ? <span className="num pequeno texto-2">Mat. {s.matricula}</span> : null}
                     <span className="pequeno texto-3 email">{s.email}</span>
                     <button
                       type="button"

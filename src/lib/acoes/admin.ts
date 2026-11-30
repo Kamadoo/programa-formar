@@ -8,6 +8,7 @@ import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
 import { cifrar, hashCpf, hashDocumento, tokenAleatorio } from '@/lib/cripto';
 import { enfileirarEmail, link } from '@/lib/email';
+import { enviarConviteGestor } from '@/lib/convite-gestor';
 import { encerrarTodasSessoes, exigirAdmin } from '@/lib/auth/sessao';
 import { gerarHashSenha } from '@/lib/auth/senha';
 import { usuarioLivreGestor } from '@/lib/auth/usuario-gestor';
@@ -23,18 +24,6 @@ import {
 } from '@/lib/dominio/regras';
 
 const uuid = z.string().uuid();
-/**
- * Convite da gestão: o primeiro acesso é feito em /gestao/primeiro-acesso com o CPF ou CNPJ cadastrado
- * (código no e-mail → autenticador → senha), igual ao portal do servidor.
- */
-async function enviarConviteGestor(nome: string, email: string, usuario: string, motivo: 'novo' | 'zerado') {
-  await enfileirarEmail(
-    email,
-    motivo === 'novo' ? 'Programa Formar: seu acesso à gestão' : 'Programa Formar: refaça o primeiro acesso à gestão',
-    `Olá, ${primeiroNome(nome)}.\n\n${motivo === 'novo' ? 'Você recebeu acesso à gestão de formações do Programa Formar.' : 'A administração do Programa Formar zerou o acesso da sua conta na gestão (senha e aplicativo autenticador). Para voltar a entrar, refaça o primeiro acesso.'}\n\nSeu usuário de acesso é: ${usuario}\nGuarde-o: é com ele (e não com o e-mail nem com o documento) que você entra na gestão.\n\nPara ativar o acesso:\n1. Abra ${link('/gestao/primeiro-acesso')}\n2. Informe o CPF ou o CNPJ cadastrado na sua conta.\n3. Digite o código que chegará neste e-mail.\n4. Cadastre o aplicativo autenticador no celular e crie sua senha.\n\nSe você não esperava este e-mail, avise o núcleo de formação da SEMED.`
-  );
-}
-
 /** CPF ou CNPJ do formulário (tipo escolhido + número). Vazio devolve null; inválido devolve a mensagem. */
 function lerDocumentoForm(form: FormData): { tipo: TipoDocumento; valor: string } | { erro: string } | null {
   const valor = normalizarDocumento(String(form.get('documento') ?? '').slice(0, 24));
@@ -110,7 +99,7 @@ export async function criarGestor(_: Resultado, form: FormData): Promise<Resulta
       criadoPor: adm.id
     })
     .returning({ id: s.gestor.id });
-  await enviarConviteGestor(p.data.nome, p.data.email, usuario, 'novo');
+  // Criar a conta não envia e-mail: o convite é sempre enviado à mão pelo administrador ("Enviar convite").
   await auditar({
     atorTipo: 'gestor',
     atorId: adm.id,
@@ -120,7 +109,9 @@ export async function criarGestor(_: Resultado, form: FormData): Promise<Resulta
     detalhes: { email: p.data.email, usuario, documento: doc.tipo }
   });
   revalidatePath('/gestao/admin/gestores');
-  return sucesso(`Conta criada com o usuário ${usuario}. O convite foi enviado para ${p.data.email}.`);
+  return sucesso(
+    `Conta criada com o usuário ${usuario}. Nenhum e-mail foi enviado: use "Enviar convite" em Gerenciar quando quiser.`
+  );
 }
 
 export async function acaoGestor(_: Resultado, form: FormData): Promise<Resultado> {
@@ -133,7 +124,7 @@ export async function acaoGestor(_: Resultado, form: FormData): Promise<Resultad
   if (acao === 'reenviar') {
     if (g.primeiroAcessoEm) return falha(`${g.nome} já concluiu o primeiro acesso. Para refazer, use "Zerar acesso".`);
     if (!g.documentoHash) return falha('Cadastre o CPF ou o CNPJ da pessoa antes de enviar o convite.');
-    await enviarConviteGestor(g.nome, g.email, g.usuario, 'novo');
+    await enviarConviteGestor(g, 'novo', adm.id);
     await auditar({
       atorTipo: 'gestor',
       atorId: adm.id,
@@ -142,7 +133,7 @@ export async function acaoGestor(_: Resultado, form: FormData): Promise<Resultad
       entidadeId: g.id
     });
     revalidatePath('/gestao/admin/gestores');
-    return sucesso(`Convite de primeiro acesso reenviado para ${g.email}.`);
+    return sucesso(`Convite de primeiro acesso enviado para ${g.email}.`);
   }
   if (acao === 'zerar_acesso') {
     if (!g.documentoHash) return falha('Cadastre o CPF ou o CNPJ da pessoa antes de zerar o acesso.');
@@ -165,7 +156,7 @@ export async function acaoGestor(_: Resultado, form: FormData): Promise<Resultad
         .where(and(eq(s.tokenGestor.gestorId, g.id), isNull(s.tokenGestor.usadoEm)));
     });
     await encerrarTodasSessoes('gestor', g.id);
-    await enviarConviteGestor(g.nome, g.email, g.usuario, 'zerado');
+    await enviarConviteGestor(g, 'zerado', adm.id);
     await auditar({
       atorTipo: 'gestor',
       atorId: adm.id,
@@ -383,15 +374,12 @@ export async function editarGestor(_: Resultado, form: FormData): Promise<Result
   let extra = '';
   if (email !== g.email) {
     await avisarTrocaEmail(g.email, email, nome);
-    // Links e códigos enviados ao endereço antigo deixam de valer; convite pendente vai para o novo.
+    // Links e códigos enviados ao endereço antigo deixam de valer. O convite não é reenviado sozinho.
     await d
       .update(s.tokenGestor)
       .set({ usadoEm: new Date() })
       .where(and(eq(s.tokenGestor.gestorId, g.id), isNull(s.tokenGestor.usadoEm)));
-    if (!g.primeiroAcessoEm && (novoDoc?.hash ?? g.documentoHash)) {
-      await enviarConviteGestor(nome, email, g.usuario, 'novo');
-      extra = ' O convite foi reenviado para o novo e-mail.';
-    }
+    if (!g.primeiroAcessoEm) extra = ' Se quiser, envie o convite para o novo e-mail em "Enviar convite".';
   }
   await auditar({
     atorTipo: 'gestor',
@@ -412,7 +400,7 @@ export async function editarServidor(_: Resultado, form: FormData): Promise<Resu
   if (!uuid.safeParse(id).success) return falha('Servidor inválido.');
   const nome = textoLimpo(form.get('nome'));
   const cpfNovo = somenteDigitos(String(form.get('cpf') ?? ''));
-  const matricula = somenteDigitos(String(form.get('matricula') ?? ''));
+  const matricula = somenteDigitos(String(form.get('matricula') ?? '')) || null;
   const email = textoLimpo(form.get('email')).toLowerCase();
   const funcao = textoLimpo(form.get('funcao')) || null;
   const lotacao = textoLimpo(form.get('lotacao')) || null;
@@ -420,7 +408,7 @@ export async function editarServidor(_: Resultado, form: FormData): Promise<Resu
   const erros: Record<string, string> = {};
   if (nome.length < 3 || nome.length > 160) erros.nome = 'Informe o nome completo.';
   if (cpfNovo && !cpfValido(cpfNovo)) erros.cpf = 'CPF inválido.';
-  if (!matricula || matricula.length > 12) erros.matricula = 'Matrícula inválida (só números, até 12).';
+  if (matricula && matricula.length > 12) erros.matricula = 'Matrícula inválida (só números, até 12).';
   if (!EMAIL_RE.test(email) || email.length > 160) erros.email = 'E-mail inválido.';
   if ((funcao?.length ?? 0) > 160) erros.funcao = 'Muito longo.';
   if ((lotacao?.length ?? 0) > 160) erros.lotacao = 'Muito longo.';
@@ -448,9 +436,9 @@ export async function editarServidor(_: Resultado, form: FormData): Promise<Resu
         .where(and(cond, ne(s.servidor.id, id)))
         .limit(1)
     ).length > 0;
-  if (mudou.includes('cpf') && (await outro(eq(s.servidor.cpfHash, cpfHash))))
+  if (mudou.includes('cpf') && cpfHash && (await outro(eq(s.servidor.cpfHash, cpfHash))))
     return falha('Outro servidor já tem esse CPF.', { cpf: 'Outro servidor já tem esse CPF.' });
-  if (mudou.includes('matricula') && (await outro(eq(s.servidor.matricula, matricula))))
+  if (mudou.includes('matricula') && matricula && (await outro(eq(s.servidor.matricula, matricula))))
     return falha('Outro servidor já tem essa matrícula.', { matricula: 'Outro servidor já tem essa matrícula.' });
   if (mudou.includes('email') && (await outro(eq(s.servidor.emailInstitucional, email))))
     return falha('Outro servidor já usa esse e-mail.', { email: 'Outro servidor já usa esse e-mail.' });

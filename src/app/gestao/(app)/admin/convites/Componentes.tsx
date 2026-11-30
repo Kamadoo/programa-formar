@@ -4,7 +4,7 @@ import { useActionState, useRef, useState } from 'react';
 import { Mail } from 'lucide-react';
 import { enviarConvitesPortal } from '@/lib/acoes/convites';
 import type { Resultado } from '@/lib/acao';
-import { MAX_CONVITES_POR_ENVIO, type SituacaoConvite } from '@/lib/dominio/convites-filtros';
+import { MAX_CONVITES_POR_ENVIO, type SituacaoConvite, type TipoConta } from '@/lib/dominio/convites-filtros';
 import { BotaoEnviar } from '@/components/FormAcao';
 import { useAvisar } from '@/components/Avisos';
 
@@ -12,14 +12,14 @@ export type LinhaConvite = {
   id: string;
   nome: string;
   email: string;
-  matricula: string;
   detalhe: string;
+  /** Motivo de a conta não poder ser marcada (e-mail inválido, falta CPF/CNPJ). */
+  bloqueio: string | null;
   criadoEm: string;
   situacao: SituacaoConvite;
   rotuloSituacao: string;
   envios: number;
   ultimoEnvio: string | null;
-  emailValido: boolean;
 };
 
 const CHIP: Record<SituacaoConvite, string> = {
@@ -30,7 +30,7 @@ const CHIP: Record<SituacaoConvite, string> = {
 };
 
 /** Tabela com caixas de marcação e o envio do convite de primeiro acesso para as contas marcadas. */
-export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total: number }) {
+export function ListaConvites({ linhas, total, tipo }: { linhas: LinhaConvite[]; total: number; tipo: TipoConta }) {
   const avisar = useAvisar();
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -42,7 +42,7 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
     return r;
   }, null);
 
-  const marcaveis = linhas.filter(l => l.emailValido);
+  const marcaveis = linhas.filter(l => !l.bloqueio);
   // A seleção vale só para as linhas desta página (a lista é recarregada depois do envio).
   const escolhidos = linhas.filter(l => marcados.has(l.id));
   const todos = marcaveis.length > 0 && marcaveis.every(l => marcados.has(l.id));
@@ -75,9 +75,9 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
               />
             </th>
             <th scope="col">Nome</th>
-            <th scope="col">E-mail institucional</th>
+            <th scope="col">{tipo === 'gestao' ? 'E-mail' : 'E-mail institucional'}</th>
             <th scope="col">Convite</th>
-            <th scope="col">Na base desde</th>
+            <th scope="col">{tipo === 'gestao' ? 'Conta criada em' : 'Na base desde'}</th>
           </tr>
         </thead>
         <tbody>
@@ -89,19 +89,19 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
                   className="caixa-marcar"
                   aria-label={`Marcar ${l.nome}`}
                   checked={marcados.has(l.id)}
-                  disabled={!l.emailValido}
+                  disabled={Boolean(l.bloqueio)}
                   onChange={() => alternar(l.id)}
                 />
               </td>
               <td data-rotulo="Nome">
                 <div className="celula-nome">
                   <strong>{l.nome}</strong>
-                  <span>{[`Mat. ${l.matricula}`, l.detalhe].filter(Boolean).join(' · ')}</span>
+                  {l.detalhe ? <span>{l.detalhe}</span> : null}
                 </div>
               </td>
               <td data-rotulo="E-mail" className="pequeno quebra-livre">
                 {l.email}
-                {!l.emailValido ? <span className="chip chip-erro bloco">E-mail inválido</span> : null}
+                {l.bloqueio ? <span className="chip chip-erro bloco">{l.bloqueio}</span> : null}
               </td>
               <td data-rotulo="Convite">
                 <div className="celula-nome">
@@ -113,7 +113,7 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
                   ) : null}
                 </div>
               </td>
-              <td data-rotulo="Na base desde" className="num pequeno">
+              <td data-rotulo={tipo === 'gestao' ? 'Conta criada em' : 'Na base desde'} className="num pequeno">
                 {l.criadoEm}
               </td>
             </tr>
@@ -132,6 +132,15 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
           ) : null}
         </p>
         <div className="linha g6">
+          {!todos && marcaveis.length ? (
+            <button
+              type="button"
+              className="botao botao-pequeno"
+              onClick={() => setMarcados(new Set(marcaveis.map(l => l.id)))}
+            >
+              Marcar as {marcaveis.length} da lista
+            </button>
+          ) : null}
           {algum ? (
             <button type="button" className="botao botao-fantasma botao-pequeno" onClick={() => setMarcados(new Set())}>
               Desmarcar todas
@@ -154,8 +163,9 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
             Enviar o convite para {escolhidos.length} pessoa(s)?
           </h2>
           <p className="pequeno texto-3">
-            Cada pessoa recebe no e-mail institucional a apresentação do Programa Formar e o passo a passo do primeiro
-            acesso. Quem ainda não tinha acesso ao portal passa a ter.
+            {tipo === 'gestao'
+              ? 'Cada pessoa recebe o usuário de acesso e o passo a passo do primeiro acesso à gestão (CPF ou CNPJ, código no e-mail, autenticador e senha).'
+              : 'Cada pessoa recebe no e-mail institucional a apresentação do Programa Formar e o passo a passo do primeiro acesso. Quem ainda não tinha acesso ao portal passa a ter.'}
           </p>
           {naFila ? (
             <p className="pequeno">{naFila} convite(s) ainda estão na fila de envio e não serão repetidos.</p>
@@ -166,6 +176,7 @@ export function ListaConvites({ linhas, total }: { linhas: LinhaConvite[]; total
               Reenviar para {jaRecebeu} pessoa(s) que já receberam
             </label>
           ) : null}
+          <input type="hidden" name="tipo" value={tipo} />
           {escolhidos.map(l => (
             <input key={l.id} type="hidden" name="ids" value={l.id} />
           ))}

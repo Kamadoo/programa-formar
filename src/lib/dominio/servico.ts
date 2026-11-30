@@ -92,7 +92,7 @@ export type LinhaParticipante = {
   servidorId: string;
   nome: string;
   cpfMascara: string;
-  matricula: string;
+  matricula: string | null;
   email: string;
   funcao: string | null;
   lotacao: string | null;
@@ -159,7 +159,7 @@ export async function obterFormacao(id: string) {
       participacaoId: p.id,
       servidorId: sv.id,
       nome: sv.nome,
-      cpfMascara: sv.cpfMascara,
+      cpfMascara: sv.cpfMascara ?? 'CPF pendente',
       matricula: sv.matricula,
       email: sv.email,
       funcao: sv.funcao,
@@ -226,7 +226,7 @@ export async function buscarServidores(q: string, formacaoId: string, cpfHash: s
     .select({
       id: s.servidor.id,
       nome: s.servidor.nomeCompleto,
-      cpfMascara: s.servidor.cpfMascara,
+      cpfMascara: sql<string>`coalesce(${s.servidor.cpfMascara}, 'CPF pendente')`,
       matricula: s.servidor.matricula,
       email: s.servidor.emailInstitucional,
       funcao: s.servidor.funcao,
@@ -411,7 +411,9 @@ export async function vincularServidor(formacaoId: string, servidorId: string, g
     const [conta] = await tx.select().from(s.usuarioPortal).where(eq(s.usuarioPortal.servidorId, servidorId)).limit(1);
     const instrucao = conta?.primeiroAcessoEm
       ? `Entre no portal com seu usuário e sua senha: ${link('/entrar')}`
-      : `Como é seu primeiro acesso, ative sua conta em ${link('/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e de um aplicativo autenticador no celular.`;
+      : !sv.cpfHash
+        ? 'Seu acesso ao portal será liberado assim que seu cadastro for concluído pela SEMED. Depois disso, você receberá o convite de primeiro acesso.'
+        : `Como é seu primeiro acesso, ative sua conta em ${link('/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e de um aplicativo autenticador no celular.`;
     await enfileirarEmail(
       sv.emailInstitucional,
       'Programa Formar: você foi vinculado(a) a uma formação',
@@ -514,10 +516,11 @@ export async function definirPresenca(
   encontroId: string,
   presente: boolean,
   gestorId: string
-) {
+): Promise<{ lancouEncontro: number | null }> {
   const d = await db();
-  await d.transaction(async tx => {
+  return d.transaction(async tx => {
     await travarFormacao(tx, formacaoId);
+    let lancouEncontro: number | null = null;
     const [e] = await tx
       .select()
       .from(s.encontro)
@@ -529,7 +532,44 @@ export async function definirPresenca(
       .where(and(eq(s.participacao.id, participacaoId), eq(s.participacao.formacaoId, formacaoId)))
       .limit(1);
     if (!e || !p) throw new ErroNegocio('Registro não encontrado.');
-    if (!e.realizado) throw new ErroNegocio('Lance o encontro antes de registrar presenças.');
+    if (!e.realizado) {
+      // Marcar direto na grade lança o próximo encontro: quem não foi marcado fica com falta.
+      const [proximo] = await tx
+        .select({ id: s.encontro.id })
+        .from(s.encontro)
+        .where(and(eq(s.encontro.formacaoId, formacaoId), eq(s.encontro.realizado, false)))
+        .orderBy(asc(s.encontro.ordem))
+        .limit(1);
+      if (proximo?.id !== e.id) throw new ErroNegocio(`Lance os encontros anteriores antes do E${e.ordem}.`);
+      if (e.data > hojeISO())
+        throw new ErroNegocio(
+          `O encontro E${e.ordem} está agendado para ${dataBR(e.data)} e ainda não pode ser lançado.`
+        );
+      await tx
+        .update(s.encontro)
+        .set({ realizado: true, lancadoPor: gestorId, lancadoEm: new Date() })
+        .where(eq(s.encontro.id, e.id));
+      const parts = await tx
+        .select({ id: s.participacao.id })
+        .from(s.participacao)
+        .where(eq(s.participacao.formacaoId, formacaoId));
+      await tx
+        .insert(s.presenca)
+        .values(parts.map(x => ({ participacaoId: x.id, encontroId: e.id, presente: false, lancadoPor: gestorId })))
+        .onConflictDoNothing();
+      await auditar(
+        {
+          atorTipo: 'gestor',
+          atorId: gestorId,
+          acao: 'lancar_encontro',
+          entidade: 'formacao',
+          entidadeId: formacaoId,
+          detalhes: { ordem: e.ordem, pelaGrade: true }
+        },
+        tx
+      );
+      lancouEncontro = e.ordem;
+    }
     await tx
       .insert(s.presenca)
       .values({ participacaoId, encontroId, presente, lancadoPor: gestorId })
@@ -549,6 +589,7 @@ export async function definirPresenca(
       tx
     );
     await recalcular(tx, formacaoId, gestorId);
+    return { lancouEncontro };
   });
 }
 

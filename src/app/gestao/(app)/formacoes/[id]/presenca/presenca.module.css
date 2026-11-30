@@ -66,6 +66,10 @@ button.cel:active {
   border: 1.5px dashed var(--borda-forte);
   background: transparent;
 }
+button.clicavel:hover {
+  border-color: var(--primaria);
+  background: var(--primaria-suave);
+}
 .freq {
   white-space: nowrap;
   font-weight: 600;
