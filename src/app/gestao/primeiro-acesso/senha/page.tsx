@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Crie sua senha · Gestão' };
 export default async function Page() {
   if (await gestorAtual()) redirect('/gestao');
   const g = await gestorParcial();
-  if (!g) redirect('/gestao/primeiro-acesso');
+  if (!g) redirect('/primeiro-acesso');
   if (g.cadastroConcluido) redirect('/gestao/verificacao');
   if (!g.totpAtivo || !(await segundaEtapaOkNestaSessao('gestor'))) redirect('/gestao/primeiro-acesso/autenticador');
   return (

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, CircleCheck } from 'lucide-react';
+import { ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { gestorAtual } from '@/lib/auth/sessao';
+import { portalAguardandoDoGestor } from '@/lib/auth/primeiro-acesso-gestor';
 import { MoldeAcesso } from '@/app/(acesso)/MoldeAcesso';
 import css from '@/app/(acesso)/acesso.module.css';
 
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: 'Acesso ativado · Gestão' };
 export default async function Page() {
   const g = await gestorAtual();
   if (!g) redirect('/entrar');
+  const temPortal = await portalAguardandoDoGestor(g.id);
   return (
     <MoldeAcesso
       gestao
@@ -29,6 +31,12 @@ export default async function Page() {
         <li>Para entrar: usuário + senha + código do aplicativo autenticador.</li>
         <li>O usuário também aparece em Minha conta.</li>
       </ul>
+      {temPortal ? (
+        <p className="aviso" role="note">
+          <Info size={18} aria-hidden="true" /> Você também tem uma conta no portal do servidor. Para ativá-la, saia da
+          gestão e faça o primeiro acesso de novo com o mesmo CPF. As duas contas têm usuários diferentes.
+        </p>
+      ) : null}
       <Link href="/gestao" className="botao botao-primario botao-largo botao-alto">
         Ir para a gestão <ArrowRight size={18} aria-hidden="true" />
       </Link>

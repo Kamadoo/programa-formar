@@ -86,7 +86,7 @@ export function CampoDocumento({ erro, defaultValue }: { erro?: string | null; d
       />
       <span id="documento-dica" className={erro ? 'erro-campo' : 'dica'}>
         {erro ??
-          'O mesmo que a administração cadastrou na sua conta. Pode digitar só os números (e as letras, no CNPJ novo).'}
+          'Servidor: seu CPF. Gestão: o CPF ou CNPJ cadastrado na sua conta. Pode digitar só os números (e as letras, no CNPJ novo).'}
       </span>
     </div>
   );

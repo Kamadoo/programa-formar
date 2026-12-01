@@ -21,12 +21,7 @@ export default async function Page({ searchParams }: PageProps<'/entrar'>) {
       geral
       titulo="Entrar"
       subtitulo="Use o usuário e a senha do Programa Formar."
-      rodape={
-        <>
-          <Link href="/validar">Validar um certificado</Link>
-          <Link href="/gestao/primeiro-acesso">Primeiro acesso da gestão</Link>
-        </>
-      }
+      rodape={<Link href="/validar">Validar um certificado</Link>}
     >
       {senha === 'ok' ? (
         <p className="aviso aviso-ok" role="status">
