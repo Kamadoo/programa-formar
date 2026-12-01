@@ -3,16 +3,15 @@
 import { useActionState, useState } from 'react';
 import { ArrowRight, MailCheck, Send } from 'lucide-react';
 import { confirmarPrimeiroAcesso, pedirCodigoPrimeiroAcesso } from '@/lib/acoes/portal-acesso';
-import { confirmarPrimeiroAcessoGestor, pedirCodigoPrimeiroAcessoGestor } from '@/lib/acoes/gestao-acesso';
 import { BotaoEnviar } from '@/components/FormAcao';
-import { CampoCodigoEmail, CampoCpf, CampoDocumento } from '../Campos';
+import { CampoCodigoEmail, CampoDocumento } from '../Campos';
 
-/** Passo 1: CPF (portal) ou CPF/CNPJ (gestão) → código no e-mail → confere o código. */
-export function FormPrimeiroAcesso({ gestao = false }: { gestao?: boolean }) {
-  const nome = gestao ? 'documento' : 'cpf';
+/** Passo 1 (portal e gestão): CPF ou CNPJ → código no e-mail → confere o código. */
+export function FormPrimeiroAcesso() {
+  const nome = 'documento';
   const [cpf, setCpf] = useState('');
-  const [pedido, pedir] = useActionState(gestao ? pedirCodigoPrimeiroAcessoGestor : pedirCodigoPrimeiroAcesso, null);
-  const [conf, confirmar] = useActionState(gestao ? confirmarPrimeiroAcessoGestor : confirmarPrimeiroAcesso, null);
+  const [pedido, pedir] = useActionState(pedirCodigoPrimeiroAcesso, null);
+  const [conf, confirmar] = useActionState(confirmarPrimeiroAcesso, null);
   const [corrigindo, setCorrigindo] = useState(false);
   const enviado = pedido?.ok && !corrigindo;
 
@@ -28,11 +27,7 @@ export function FormPrimeiroAcesso({ gestao = false }: { gestao?: boolean }) {
         className="pilha g18"
         noValidate
       >
-        {gestao ? (
-          <CampoDocumento erro={pedido?.erros?.documento ?? null} defaultValue={cpf} />
-        ) : (
-          <CampoCpf erro={pedido?.erros?.cpf ?? null} defaultValue={cpf} />
-        )}
+        <CampoDocumento erro={pedido?.erros?.documento ?? null} defaultValue={cpf} />
         {erro && !pedido?.erros ? (
           <p className="aviso aviso-erro" role="alert">
             {erro}
@@ -70,7 +65,7 @@ export function FormPrimeiroAcesso({ gestao = false }: { gestao?: boolean }) {
           </button>
         </form>
         <button type="button" className="botao-link" onClick={() => setCorrigindo(true)}>
-          {gestao ? 'Corrigir o documento' : 'Corrigir o CPF'}
+          Corrigir o documento
         </button>
       </div>
     </div>

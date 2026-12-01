@@ -3,8 +3,8 @@
  * Rode com: npm run db:seed   (o servidor de desenvolvimento precisa estar parado — o PGlite usa um único processo)
  *
  * Contas de teste:
- *   Administração → usuário admin.teste     senha Admin-Formar-2026  (e-mail admin@formar.test)
- *   Gestão        → usuário ana.formadora   senha Gestao-Formar-2026 (e-mail gestor@formar.test)
+ *   Administração → usuário admin.teste.gestao     senha Admin-Formar-2026  (e-mail admin@formar.test)
+ *   Gestão        → usuário ana.formadora.gestao   senha Gestao-Formar-2026 (e-mail gestor@formar.test)
  *   Portal        → usuário maria.silva, senha formar2026 (conta de demonstração: entra sem o autenticador)
  *   Gestão (primeiro acesso) → CNPJ 12.ABC.345/01DE-35 (Bruno Costa, convite pendente); o código aparece em /dev/emails
  *   Primeiro acesso de verdade: use o CPF de outro servidor da BASE (ex.: 231.874.560-12) e veja o código em /dev/emails
@@ -35,7 +35,7 @@ async function main() {
     .values({
       nome: 'Ana Formadora',
       email: 'gestor@formar.test',
-      usuario: 'ana.formadora',
+      usuario: 'ana.formadora.gestao',
       senhaHash: await gerarHashSenha('Gestao-Formar-2026'),
       perfil: 'gestor_nucleo',
       senhaAlteradaEm: new Date(),
@@ -46,7 +46,7 @@ async function main() {
   await d.insert(s.gestor).values({
     nome: 'Admin Teste',
     email: 'admin@formar.test',
-    usuario: 'admin.teste',
+    usuario: 'admin.teste.gestao',
     senhaHash: await gerarHashSenha('Admin-Formar-2026'),
     perfil: 'admin',
     senhaAlteradaEm: new Date(),
@@ -56,7 +56,7 @@ async function main() {
   await d.insert(s.gestor).values({
     nome: 'Bruno Costa',
     email: 'bruno.costa@edu.serraclara.example',
-    usuario: 'bruno.costa',
+    usuario: 'bruno.costa.gestao',
     senhaHash: await gerarHashSenha(tokenAleatorio(48)),
     perfil: 'gestor_nucleo',
     ...documento('cnpj', '12ABC34501DE35')

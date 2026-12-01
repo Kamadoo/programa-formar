@@ -23,6 +23,8 @@
     "contas-teste": "tsx --conditions=react-server --env-file=.env.local scripts/contas-teste.ts",
     "contas-teste:producao": "tsx --conditions=react-server --env-file=.env.production.local scripts/contas-teste.ts",
     "admin:producao": "tsx --conditions=react-server --env-file=.env.production.local scripts/criar-admin.ts",
+    "usuario-gestao": "tsx --conditions=react-server --env-file=.env.local scripts/usuario-gestao.ts",
+    "usuario-gestao:producao": "tsx --conditions=react-server --env-file=.env.production.local scripts/usuario-gestao.ts",
     "publicar": "powershell -ExecutionPolicy Bypass -File scripts/publicar-aws.ps1",
     "publicar:primeira": "powershell -ExecutionPolicy Bypass -File scripts/publicar-aws.ps1 -Primeira",
     "chave": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""

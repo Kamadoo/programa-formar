@@ -380,6 +380,18 @@ export function usuarioCandidato(nomeCompleto: string, n: number): string {
   return (primeiro + ultimo).slice(0, 30 - sufixo.length) + sufixo;
 }
 
+/**
+ * Usuário das contas da gestão: o do portal com ".gestao" no fim (maria.silva.gestao, maria.silva.gestao2…).
+ * Quem é servidor e gestor ao mesmo tempo vê pelo usuário em qual área está entrando.
+ */
+export function usuarioCandidatoGestao(nomeCompleto: string, n: number): string {
+  const sufixo = n > 1 ? String(n) : '';
+  const base = usuarioCandidato(nomeCompleto, 1)
+    .slice(0, 22 - sufixo.length)
+    .replace(/\.+$/, '');
+  return `${base}.gestao${sufixo}`;
+}
+
 /** Formato aceito no campo "Usuário" do login. */
 export function usuarioValido(u: string): boolean {
   return /^[a-z][a-z.]{1,28}[0-9]{0,3}$/.test(u);

@@ -23,14 +23,14 @@ const acoes = {
 export default async function Page() {
   if (await gestorAtual()) redirect('/gestao');
   const g = await gestorParcial();
-  if (!g) redirect('/gestao/primeiro-acesso');
+  if (!g) redirect('/primeiro-acesso');
   if (g.cadastroConcluido) redirect('/gestao/verificacao');
 
   const titulo = 'Cadastre o aplicativo autenticador';
   const etapa = 'Passo 2 de 4 · Proteger a conta';
   if (g.totpAtivo) {
     // Acabou de ativar (ou recarregou a página): mostra os códigos de recuperação/continuação.
-    if (!(await segundaEtapaOkNestaSessao('gestor'))) redirect('/gestao/primeiro-acesso');
+    if (!(await segundaEtapaOkNestaSessao('gestor'))) redirect('/primeiro-acesso');
     return (
       <MoldeAcesso gestao etapa={etapa} titulo={titulo}>
         <AtivarVerificacao qrDataUri="" segredo="" {...acoes} />

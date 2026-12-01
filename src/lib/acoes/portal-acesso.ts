@@ -3,6 +3,9 @@
 /**
  * Acesso do servidor ao portal (mesmo modelo do Oficineiro+):
  * - Primeiro acesso: CPF → código no e-mail institucional → aplicativo autenticador → senha → usuário gerado automaticamente.
+ *   A mesma tela atende as contas da gestão (CPF ou CNPJ): se o documento for de uma conta da gestão
+ *   aguardando o primeiro acesso, o código vai para ela (src/lib/auth/primeiro-acesso-gestor.ts).
+ *   Quem tem as duas contas com o mesmo CPF ativa uma de cada vez: primeiro o portal, depois a gestão.
  * - Login: usuário + senha + código do aplicativo (ou um código de recuperação).
  * - O CPF só é usado para ativar a conta e para lembrar o usuário; nunca para entrar.
  * As respostas dos pedidos de código são sempre iguais, para não revelar quem está cadastrado.
@@ -13,9 +16,24 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
-import { decifrarOuNulo, hashCpf, sha256 } from '@/lib/cripto';
+import { decifrarOuNulo, hashCpf, hashDocumento, sha256 } from '@/lib/cripto';
 import { avisarSenhaAlterada, enfileirarCodigo, enfileirarEmail, link } from '@/lib/email';
-import { primeiroNome, somenteDigitos, usuarioCandidato, usuarioValido } from '@/lib/dominio/regras';
+import {
+  documentoValido,
+  normalizarDocumento,
+  primeiroNome,
+  somenteDigitos,
+  tipoDocumento,
+  usuarioCandidato,
+  usuarioValido
+} from '@/lib/dominio/regras';
+import {
+  consumirCodigoPrimeiroAcessoGestor,
+  enviarCodigoPrimeiroAcessoGestor,
+  gestorAguardandoPrimeiroAcesso,
+  gestorPorDocumento,
+  iniciarPrimeiroAcessoGestor
+} from '@/lib/auth/primeiro-acesso-gestor';
 import { gerarHashSenha, problemaSenha } from '@/lib/auth/senha';
 import { bloqueadoAte, limparFalhas, registrarFalha, tempoMinimo } from '@/lib/auth/limite';
 import {
@@ -33,7 +51,8 @@ import { conferirCodigo, gerarCodigosRecuperacao, normalizarRecuperacao } from '
 const MSG_BLOQUEIO = 'Muitas tentativas sem sucesso. Aguarde alguns minutos e tente de novo.';
 const CODIGO_MIN = 10;
 const MSG_CODIGO_ENVIADO =
-  'Se os dados estiverem cadastrados no Programa Formar, você receberá um código no seu e-mail institucional em instantes. Ele vale por 10 minutos.';
+  'Se os dados estiverem cadastrados no Programa Formar, você receberá um código no e-mail da sua conta em instantes. Ele vale por 10 minutos.';
+const MSG_DOCUMENTO = 'Digite o CPF (11 números) ou o CNPJ (14 caracteres) completo.';
 
 type Finalidade = 'primeiro_acesso' | 'redefinir_senha';
 export type ResultadoCodigos = (NonNullable<Resultado> & { codigos?: string[] }) | null;
@@ -70,6 +89,7 @@ const lerUsuario = (form: FormData) =>
     .toLowerCase()
     .slice(0, 40);
 const lerCpf = (form: FormData) => somenteDigitos(String(form.get('cpf') ?? '').slice(0, 20));
+const lerDocumento = (form: FormData) => normalizarDocumento(String(form.get('documento') ?? '').slice(0, 24));
 const lerCodigo = (form: FormData) => somenteDigitos(String(form.get('codigo') ?? '').slice(0, 12));
 const testeVencido = (ate: Date | null) => Boolean(ate && ate.getTime() < Date.now());
 
@@ -173,49 +193,78 @@ async function salvarCodigosRecuperacao(servidorId: string) {
 const MSG_SEGREDO_ILEGIVEL_SV =
   'Não foi possível conferir o código do aplicativo nesta conta: o aplicativo autenticador precisa ser configurado de novo. Entre com um dos códigos de recuperação ou peça à administração do Programa Formar para zerar seu acesso.';
 
+/** Servidor com esse CPF que ainda não concluiu o primeiro acesso. */
+async function servidorAguardandoPrimeiroAcesso(cpf: string) {
+  const r = await contaPorCpf(cpf);
+  // Só quem foi vinculado a alguma formação tem conta; quem já concluiu o cadastro usa o login normal.
+  return r && !r.conta.primeiroAcessoEm && !testeVencido(r.sv.testeAte) ? r : null;
+}
+
+/** Passo 1: CPF ou CNPJ → código no e-mail da conta (portal ou gestão). */
 export async function pedirCodigoPrimeiroAcesso(_: Resultado, form: FormData): Promise<Resultado> {
-  const cpf = lerCpf(form);
-  if (cpf.length !== 11)
-    return falha('Digite o CPF completo (11 números).', { cpf: 'Digite o CPF completo (11 números).' });
-  const chave = 'pedido:' + hashCpf(cpf);
+  const documento = lerDocumento(form);
+  const tipo = tipoDocumento(documento);
+  if (!tipo) return falha(MSG_DOCUMENTO, { documento: MSG_DOCUMENTO });
+  if (!documentoValido(tipo, documento)) {
+    const m = tipo === 'cpf' ? 'CPF inválido. Confira os números.' : 'CNPJ inválido. Confira os caracteres.';
+    return falha(m, { documento: m });
+  }
+  const chave = 'pedido:' + hashDocumento(tipo, documento);
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
   // Conta como "falha" para limitar quantos e-mails podem ser pedidos em sequência.
   await registrarFalha(chave);
   await tempoMinimo(800, async () => {
-    const r = await contaPorCpf(cpf);
-    // Só quem foi vinculado a alguma formação tem conta; quem já concluiu o cadastro usa o login normal.
-    if (!r || r.conta.primeiroAcessoEm || testeVencido(r.sv.testeAte)) return;
-    await enviarCodigo(r.sv, 'primeiro_acesso');
+    // Mesmo CPF nas duas áreas: ativa o portal primeiro; a tela final avisa da conta da gestão.
+    const r = tipo === 'cpf' ? await servidorAguardandoPrimeiroAcesso(documento) : null;
+    if (r) return enviarCodigo(r.sv, 'primeiro_acesso');
+    const g = await gestorAguardandoPrimeiroAcesso(documento);
+    if (g) await enviarCodigoPrimeiroAcessoGestor(g);
   });
   return sucesso(MSG_CODIGO_ENVIADO);
 }
 
 export async function confirmarPrimeiroAcesso(_: Resultado, form: FormData): Promise<Resultado> {
-  const cpf = lerCpf(form);
+  const documento = lerDocumento(form);
   const codigo = lerCodigo(form);
-  if (cpf.length !== 11 || codigo.length !== 6) return falha('Digite o código de 6 números que chegou no seu e-mail.');
-  const r = await contaPorCpf(cpf);
-  const chave = 'codigo:' + (r?.sv.id ?? hashCpf(cpf));
+  const tipo = tipoDocumento(documento);
+  if (!tipo || codigo.length !== 6) return falha('Digite o código de 6 números que chegou no seu e-mail.');
+  const chave = 'codigo:' + hashDocumento(tipo, documento);
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
-  const ok = r && !r.conta.primeiroAcessoEm ? await consumirCodigo(r.sv.id, codigo, 'primeiro_acesso') : false;
-  if (!ok || !r) {
-    await registrarFalha(chave);
-    return falha('Código incorreto ou vencido. Confira o e-mail ou peça um novo código.');
+  // O código é de uma conta só (o hash leva o id dela): confere no portal e, se não for de lá, na gestão.
+  const r = tipo === 'cpf' ? await servidorAguardandoPrimeiroAcesso(documento) : null;
+  if (r && (await consumirCodigo(r.sv.id, codigo, 'primeiro_acesso'))) {
+    await limparFalhas(chave);
+    return iniciarPrimeiroAcessoServidor(r.sv.id, r.sv.nomeCompleto, r.conta.usuario);
   }
-  await limparFalhas(chave);
+  const g = await gestorAguardandoPrimeiroAcesso(documento);
+  if (g && (await consumirCodigoPrimeiroAcessoGestor(g.id, codigo))) {
+    await limparFalhas(chave);
+    await encerrarSessao('servidor');
+    return iniciarPrimeiroAcessoGestor(g.id);
+  }
+  await registrarFalha(chave);
+  return falha('Código incorreto ou vencido. Confira o e-mail ou peça um novo código.');
+}
+
+async function iniciarPrimeiroAcessoServidor(
+  servidorId: string,
+  nomeCompleto: string,
+  usuario: string | null
+): Promise<never> {
   // Recomeça o cadastro do zero (pode ter ficado pela metade em outra tentativa).
   const d = await db();
   await d
     .update(s.usuarioPortal)
     .set({ senhaHash: null, totpSegredo: null, totpPendente: null, totpAtivadoEm: null, totpUltimoPasso: null })
-    .where(eq(s.usuarioPortal.servidorId, r.sv.id));
-  await d.delete(s.codigoRecuperacaoServidor).where(eq(s.codigoRecuperacaoServidor.servidorId, r.sv.id));
-  await garantirUsuario(r.sv.id, r.sv.nomeCompleto, r.conta.usuario);
+    .where(eq(s.usuarioPortal.servidorId, servidorId));
+  await d.delete(s.codigoRecuperacaoServidor).where(eq(s.codigoRecuperacaoServidor.servidorId, servidorId));
+  await garantirUsuario(servidorId, nomeCompleto, usuario);
+  await encerrarSessao('gestor');
   await encerrarSessao('servidor');
-  await iniciarSessao('servidor', r.sv.id, 'senha');
+  await iniciarSessao('servidor', servidorId, 'senha');
   await auditar({
     atorTipo: 'servidor',
-    atorId: r.sv.id,
+    atorId: servidorId,
     acao: 'primeiro_acesso_codigo_ok',
     entidade: 'usuario_portal'
   });
@@ -413,6 +462,28 @@ export async function lembrarUsuario(_: Resultado, form: FormData): Promise<Resu
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
   await registrarFalha(chave);
   await tempoMinimo(800, async () => {
+    // Quem também tem conta da gestão com esse CPF recebe o usuário de lá (no e-mail da conta da gestão).
+    const g = await gestorPorDocumento(cpf);
+    if (g?.primeiroAcessoEm) {
+      await enfileirarEmail(
+        g.email,
+        'Programa Formar: seu usuário da gestão',
+        `Olá, ${primeiroNome(g.nome)}.
+
+Seu usuário na gestão de formações é: ${g.usuario}
+
+Entre em: ${link('/entrar')}
+
+Se você não pediu esta mensagem, ignore-a.`
+      );
+      await auditar({
+        atorTipo: 'gestor',
+        atorId: g.id,
+        acao: 'lembrar_usuario',
+        entidade: 'gestor',
+        entidadeId: g.id
+      });
+    }
     const r = await contaPorCpf(cpf);
     if (!r?.conta.usuario || !r.conta.primeiroAcessoEm) return;
     await enfileirarEmail(
