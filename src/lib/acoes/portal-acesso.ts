@@ -17,11 +17,12 @@ import { db, schema as s } from '@/db';
 import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
 import { decifrarOuNulo, hashCpf, hashDocumento, sha256 } from '@/lib/cripto';
-import { avisarSenhaAlterada, enfileirarCodigo, enfileirarEmail, link } from '@/lib/email';
+import { avisarSenhaAlterada, enfileirarCodigo, enviarTexto, site } from '@/lib/email';
+import { textoLembrarUsuario } from '@/lib/email-textos';
+import { INSTITUCIONAL } from '@/lib/institucional';
 import {
   documentoValido,
   normalizarDocumento,
-  primeiroNome,
   somenteDigitos,
   tipoDocumento,
   usuarioCandidato,
@@ -191,7 +192,9 @@ async function salvarCodigosRecuperacao(servidorId: string) {
 
 // Segredo do aplicativo que não abre mais (ex.: chave trocada). Não conta como tentativa errada.
 const MSG_SEGREDO_ILEGIVEL_SV =
-  'Não foi possível conferir o código do aplicativo nesta conta: o aplicativo autenticador precisa ser configurado de novo. Entre com um dos códigos de recuperação ou peça à administração do Programa Formar para zerar seu acesso.';
+  'Não foi possível conferir o código do aplicativo nesta conta: o aplicativo autenticador precisa ser configurado de novo. Entre com um dos códigos de recuperação ou escreva para ' +
+  INSTITUCIONAL.emailAtendimento +
+  ' pedindo para zerar seu acesso.';
 
 /** Servidor com esse CPF que ainda não concluiu o primeiro acesso. */
 async function servidorAguardandoPrimeiroAcesso(cpf: string) {
@@ -465,17 +468,7 @@ export async function lembrarUsuario(_: Resultado, form: FormData): Promise<Resu
     // Quem também tem conta da gestão com esse CPF recebe o usuário de lá (no e-mail da conta da gestão).
     const g = await gestorPorDocumento(cpf);
     if (g?.primeiroAcessoEm) {
-      await enfileirarEmail(
-        g.email,
-        'Programa Formar: seu usuário da gestão',
-        `Olá, ${primeiroNome(g.nome)}.
-
-Seu usuário na gestão de formações é: ${g.usuario}
-
-Entre em: ${link('/entrar')}
-
-Se você não pediu esta mensagem, ignore-a.`
-      );
+      await enviarTexto(g.email, textoLembrarUsuario({ nome: g.nome, usuario: g.usuario, area: 'gestao' }, site()));
       await auditar({
         atorTipo: 'gestor',
         atorId: g.id,
@@ -486,10 +479,9 @@ Se você não pediu esta mensagem, ignore-a.`
     }
     const r = await contaPorCpf(cpf);
     if (!r?.conta.usuario || !r.conta.primeiroAcessoEm) return;
-    await enfileirarEmail(
+    await enviarTexto(
       r.sv.emailInstitucional,
-      'Programa Formar: seu usuário',
-      `Olá, ${primeiroNome(r.sv.nomeCompleto)}.\n\nSeu usuário no portal do servidor é: ${r.conta.usuario}\n\nEntre em: ${link('/entrar')}\n\nSe você não pediu esta mensagem, ignore-a.`
+      textoLembrarUsuario({ nome: r.sv.nomeCompleto, usuario: r.conta.usuario, area: 'portal' }, site())
     );
     await auditar({ atorTipo: 'servidor', atorId: r.sv.id, acao: 'lembrar_usuario', entidade: 'usuario_portal' });
   });

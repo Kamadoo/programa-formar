@@ -1,8 +1,8 @@
 import 'server-only';
 import { eq, sql } from 'drizzle-orm';
 import { db, schema as s, type Tx } from '@/db';
-import { enfileirarEmail, link } from '@/lib/email';
-import { primeiroNome } from '@/lib/dominio/regras';
+import { enviarTexto, site } from '@/lib/email';
+import { textoConviteGestor } from '@/lib/email-textos';
 
 type Alvo = { id: string; nome: string; email: string; usuario: string };
 
@@ -13,10 +13,9 @@ type Alvo = { id: string; nome: string; email: string; usuario: string };
  */
 export async function enviarConviteGestor(g: Alvo, motivo: 'novo' | 'zerado', adminId: string, tx?: Tx) {
   const alvo = tx ?? (await db());
-  const emailId = await enfileirarEmail(
+  const emailId = await enviarTexto(
     g.email,
-    motivo === 'novo' ? 'Programa Formar: seu acesso à gestão' : 'Programa Formar: refaça o primeiro acesso à gestão',
-    `Olá, ${primeiroNome(g.nome)}.\n\n${motivo === 'novo' ? 'Você recebeu acesso à gestão de formações do Programa Formar.' : 'A administração do Programa Formar zerou o acesso da sua conta na gestão (senha e aplicativo autenticador). Para voltar a entrar, refaça o primeiro acesso.'}\n\nSeu usuário de acesso é: ${g.usuario}\nGuarde-o: é com ele (e não com o e-mail nem com o documento) que você entra na gestão.\n\nPara ativar o acesso:\n1. Abra ${link('/primeiro-acesso')}\n2. Informe o CPF ou o CNPJ cadastrado na sua conta.\n3. Digite o código que chegará neste e-mail.\n4. Cadastre o aplicativo autenticador no celular e crie sua senha.\n\nSe você não esperava este e-mail, avise o núcleo de formação da SEMED.`,
+    textoConviteGestor({ nome: g.nome, usuario: g.usuario, motivo }, site()),
     tx
   );
   const [{ n }] = await alvo

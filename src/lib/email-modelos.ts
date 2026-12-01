@@ -7,6 +7,7 @@
  * - a versão em texto puro é sempre enviada junto (quem não abre HTML lê o texto).
  * Para mudar cores ou textos, edite aqui e confira em /dev/emails (desenvolvimento).
  */
+import { INSTITUCIONAL } from '@/lib/institucional';
 
 const COR = {
   primaria: '#0a7397',
@@ -156,10 +157,10 @@ export function emailSenhaAlterada(opcoes: { nome: string; quando: Date; siteUrl
     ) +
     paragrafo('Se foi você, não precisa fazer nada.') +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px"><tr><td style="padding:14px 16px;border:1px solid ${COR.alertaBorda};border-radius:10px;background:${COR.alertaFundo};font-family:${FONTE};font-size:14px;line-height:1.55;color:${COR.texto}">
-      <strong>Não foi você?</strong> ${area === 'portal' ? 'Crie uma nova senha agora e avise' : 'Avise imediatamente'} o núcleo de formação da SEMED.
+      <strong>Não foi você?</strong> ${area === 'portal' ? 'Crie uma nova senha agora e escreva' : 'Escreva imediatamente'} para <a href="mailto:${INSTITUCIONAL.emailAtendimento}" style="color:${COR.texto}">${INSTITUCIONAL.emailAtendimento}</a>.
     </td></tr></table>` +
     (area === 'portal' ? botao('Criar nova senha', recuperar) : '');
-  const texto = `Olá, ${nome}.\n\nA senha da sua conta ${area === 'portal' ? 'no portal do servidor' : 'na gestão de formações'} foi alterada em ${dataHora} (horário de Brasília). As sessões abertas em outros aparelhos foram encerradas.\n\nSe foi você, não precisa fazer nada.\n\nNão foi você? ${area === 'portal' ? `Crie uma nova senha em ${recuperar} e avise` : 'Avise imediatamente'} o núcleo de formação da SEMED.`;
+  const texto = `Olá, ${nome}.\n\nA senha da sua conta ${area === 'portal' ? 'no portal do servidor' : 'na gestão de formações'} foi alterada em ${dataHora} (horário de Brasília). As sessões abertas em outros aparelhos foram encerradas.\n\nSe foi você, não precisa fazer nada.\n\nNão foi você? ${area === 'portal' ? `Crie uma nova senha em ${recuperar} e escreva` : 'Escreva imediatamente'} para ${INSTITUCIONAL.emailAtendimento}.`;
   return {
     assunto: 'Programa Formar: sua senha foi alterada',
     texto,

@@ -35,6 +35,14 @@ function rodape() {
   );
 }
 
+/** Enfileira um dos textos de src/lib/email-textos.ts. */
+export function enviarTexto(para: string, t: { assunto: string; texto: string }, tx?: Tx) {
+  return enfileirarEmail(para, t.assunto, t.texto, tx);
+}
+
+/** Endereço do site, para montar os textos de email-textos.ts. */
+export const site = () => env().SITE_URL;
+
 export function link(caminho: string) {
   return new URL(caminho, env().SITE_URL).toString();
 }
