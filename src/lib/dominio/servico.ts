@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, schema, type Tx } from '@/db';
 import { auditar } from '@/lib/auditoria';
-import { enfileirarEmail, link } from '@/lib/email';
+import { enviarTexto, site } from '@/lib/email';
+import { textoCertificado, textoCertificadoRecusado, textoVinculo } from '@/lib/email-textos';
 import { hojeISO } from './datas';
 import {
   atingiuMinima,
@@ -15,7 +16,6 @@ import {
   frequenciaPct,
   pctTexto,
   periodo,
-  primeiroNome,
   proximoStatus,
   statusFormacao,
   type StatusParticipacao
@@ -409,15 +409,10 @@ export async function vincularServidor(formacaoId: string, servidorId: string, g
     await tx.insert(s.participacao).values({ formacaoId, servidorId, vinculadoPor: gestorId });
     await tx.insert(s.usuarioPortal).values({ servidorId }).onConflictDoNothing();
     const [conta] = await tx.select().from(s.usuarioPortal).where(eq(s.usuarioPortal.servidorId, servidorId)).limit(1);
-    const instrucao = conta?.primeiroAcessoEm
-      ? `Entre no portal com seu usuário e sua senha: ${link('/entrar')}`
-      : !sv.cpfHash
-        ? 'Seu acesso ao portal será liberado assim que seu cadastro for concluído pela SEMED. Depois disso, você receberá o convite de primeiro acesso.'
-        : `Como é seu primeiro acesso, ative sua conta em ${link('/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e de um aplicativo autenticador no celular.`;
-    await enfileirarEmail(
+    const situacao = conta?.primeiroAcessoEm ? 'ativo' : !sv.cpfHash ? 'sem_cpf' : 'primeiro_acesso';
+    await enviarTexto(
       sv.emailInstitucional,
-      'Programa Formar: você foi vinculado(a) a uma formação',
-      `Olá, ${primeiroNome(sv.nomeCompleto)}.\n\nVocê foi vinculado(a) à formação "${f.titulo}".\nNo portal do servidor você acompanha sua frequência e, ao final, baixa o certificado.\n\n${instrucao}`,
+      textoVinculo({ nome: sv.nomeCompleto, titulo: f.titulo, situacao }, site()),
       tx
     );
     await auditar(
@@ -626,10 +621,9 @@ export async function decidirConferencia(
         .select({ titulo: s.formacao.titulo })
         .from(s.formacao)
         .where(eq(s.formacao.id, p.formacaoId));
-      await enfileirarEmail(
+      await enviarTexto(
         sv.emailInstitucional,
-        'Programa Formar: situação do seu certificado',
-        `Olá, ${primeiroNome(sv.nomeCompleto)}.\n\nApós conferência, o certificado da formação "${f.titulo}" não foi emitido por frequência abaixo do mínimo.${motivo ? `\nObservação do núcleo de formação: ${motivo}` : ''}\n\nDúvidas? Fale com o núcleo de formação da SEMED.\n${link('/portal')}`,
+        textoCertificadoRecusado({ nome: sv.nomeCompleto, titulo: f.titulo, motivo }, site()),
         tx
       );
     }
@@ -756,10 +750,9 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
         },
         tx
       );
-      await enfileirarEmail(
+      await enviarTexto(
         sv.emailInstitucional,
-        ativo ? 'Programa Formar: certificado atualizado' : 'Programa Formar: seu certificado está disponível',
-        `Olá, ${primeiroNome(sv.nomeCompleto)}.\n\n${ativo ? 'Seu certificado foi reemitido após uma correção de presença' : 'Seu certificado já está disponível'}: "${f.titulo}" (${horas}h).\nBaixe no portal do servidor: ${link('/portal/certificados')}\n\nCódigo de validação: ${codigo}`,
+        textoCertificado({ nome: sv.nomeCompleto, titulo: f.titulo, horas, codigo, reemitido: Boolean(ativo) }, site()),
         tx
       );
     } else if (ativo) {

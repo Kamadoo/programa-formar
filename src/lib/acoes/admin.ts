@@ -7,7 +7,8 @@ import { db, schema as s } from '@/db';
 import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
 import { cifrar, hashCpf, hashDocumento, tokenAleatorio } from '@/lib/cripto';
-import { enfileirarEmail, link } from '@/lib/email';
+import { enviarTexto, site } from '@/lib/email';
+import { textoAcessoPortalZerado, textoEmailAlterado } from '@/lib/email-textos';
 import { enviarConviteGestor } from '@/lib/convite-gestor';
 import { encerrarTodasSessoes, exigirAdmin } from '@/lib/auth/sessao';
 import { gerarHashSenha } from '@/lib/auth/senha';
@@ -18,7 +19,6 @@ import {
   mascararCpf,
   normalizarBusca,
   normalizarDocumento,
-  primeiroNome,
   somenteDigitos,
   type TipoDocumento
 } from '@/lib/dominio/regras';
@@ -280,17 +280,7 @@ export async function zerarAcessoPortal(_: Resultado, form: FormData): Promise<R
       .update(s.tokenAcesso)
       .set({ usadoEm: new Date() })
       .where(and(eq(s.tokenAcesso.servidorId, id), isNull(s.tokenAcesso.usadoEm)));
-    await enfileirarEmail(
-      sv.email,
-      'Programa Formar: seu acesso ao portal foi redefinido',
-      `Olá, ${primeiroNome(sv.nome)}.
-
-A administração do Programa Formar redefiniu seu acesso ao portal do servidor, a seu pedido ou por segurança.
-Para voltar a entrar, faça o primeiro acesso de novo em ${link('/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e do aplicativo autenticador no celular. Seu usuário continua o mesmo.
-
-Se você não pediu isso, avise o núcleo de formação da SEMED.`,
-      tx
-    );
+    await enviarTexto(sv.email, textoAcessoPortalZerado({ nome: sv.nome }, site()), tx);
     await auditar(
       { atorTipo: 'gestor', atorId: adm.id, acao: 'zerar_acesso_portal', entidade: 'usuario_portal', entidadeId: id },
       tx
@@ -327,11 +317,7 @@ const textoLimpo = (v: FormDataEntryValue | null) =>
 async function avisarTrocaEmail(antigo: string, novo: string, nome: string) {
   const [u, dom] = novo.split('@');
   const mascara = `${u.slice(0, 2)}${'*'.repeat(Math.max(1, u.length - 2))}@${dom}`;
-  await enfileirarEmail(
-    antigo,
-    'Programa Formar: o e-mail da sua conta foi alterado',
-    `Olá, ${primeiroNome(nome)}.\n\nA administração do Programa Formar alterou o e-mail cadastrado na sua conta para ${mascara}. A partir de agora, códigos e avisos vão para o novo endereço.\n\nSe você não pediu essa mudança, avise o núcleo de formação da SEMED.`
-  );
+  await enviarTexto(antigo, textoEmailAlterado({ nome, mascaraNovo: mascara }));
 }
 
 /** Administração: corrige nome e e-mail de uma conta da gestão (não vale para administradores). */

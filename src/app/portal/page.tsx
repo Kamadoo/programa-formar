@@ -6,6 +6,7 @@ import { exigirServidor } from '@/lib/auth/sessao';
 import { certificadoLiberado, dataBR, minimoEncontros, pctTexto, primeiroNome } from '@/lib/dominio/regras';
 import { formacoesDoServidor } from '@/lib/dominio/servico';
 import { hojeISO } from '@/lib/dominio/datas';
+import { INSTITUCIONAL } from '@/lib/institucional';
 import css from './portal.module.css';
 
 export const metadata: Metadata = { title: 'Meus cursos' };
@@ -175,7 +176,8 @@ export default async function MeusCursos({ searchParams }: PageProps<'/portal'>)
           </p>
         )}
         <p className="pequeno texto-3">
-          Alguma formação ou presença não aparece? Fale com o núcleo de formação da SEMED.
+          Alguma formação ou presença não aparece? Escreva para{' '}
+          <a href={`mailto:${INSTITUCIONAL.emailAtendimento}`}>{INSTITUCIONAL.emailAtendimento}</a>.
         </p>
       </section>
     </>
