@@ -33,7 +33,11 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: '4mb' }
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Logos públicas: podem ser exibidas por páginas de outro domínio (ex.: tela de login de um proxy de acesso).
+      { source: '/marca/:path*', headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }] }
+    ];
   }
 };
 
