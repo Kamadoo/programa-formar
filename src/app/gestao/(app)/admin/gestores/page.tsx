@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { asc } from 'drizzle-orm';
 import { db, schema } from '@/db';
 import { exigirAdmin } from '@/lib/auth/sessao';
+import { gestorUsaDuasEtapas } from '@/lib/auth/duas-etapas';
 import { dataHoraBR } from '@/lib/dominio/datas';
 import { decifrarOuNulo } from '@/lib/cripto';
 import { mascararDocumento } from '@/lib/dominio/regras';
@@ -87,12 +88,10 @@ export default async function Gestores() {
                       )}
                     </td>
                     <td data-rotulo="Duas etapas">
-                      {g.totp ? (
+                      {!gestorUsaDuasEtapas(g) ? (
+                        <span className="texto-3">Não usa</span>
+                      ) : g.totp ? (
                         <span className="chip chip-ok">Ativa</span>
-                      ) : g.perfil !== 'admin' && !g.concluido ? (
-                        <span className="texto-3" title="Configurada no primeiro acesso">
-                          —
-                        </span>
                       ) : (
                         <span className="chip">A configurar</span>
                       )}
@@ -107,7 +106,7 @@ export default async function Gestores() {
                           nome={g.nome}
                           email={g.email}
                           ativo={g.ativo}
-                          temTotp={Boolean(g.totp)}
+                          temTotp={Boolean(g.totp) && gestorUsaDuasEtapas(g)}
                           concluido={Boolean(g.concluido)}
                           documento={docMascarado(g)}
                           documentoTipo={g.documentoTipo}
@@ -129,11 +128,10 @@ export default async function Gestores() {
               <li>Cada conta tem um CPF ou um CNPJ, escolhido no cadastro.</li>
               <li>
                 Criar a conta não envia e-mail. O convite sai quando você o envia: em Gerenciar ou, para várias contas,
-                na aba Convites. A pessoa faz o primeiro acesso com esse documento: código no e-mail, aplicativo
-                autenticador (obrigatório) e senha.
+                na aba Convites. A pessoa faz o primeiro acesso com esse documento: código no e-mail e senha.
               </li>
-              <li>Depois entra com o usuário, a senha e o código do aplicativo.</li>
-              <li>&ldquo;Zerar acesso&rdquo; apaga a senha e o aplicativo e manda refazer o primeiro acesso.</li>
+              <li>Depois entra com o usuário e a senha. O aplicativo autenticador fica só na conta do responsável.</li>
+              <li>&ldquo;Zerar acesso&rdquo; apaga a senha e manda refazer o primeiro acesso.</li>
               <li>Para várias contas de uma vez, use &ldquo;Criar contas em lote&rdquo;. Também não envia e-mail.</li>
               <li>Contas de administrador não são criadas aqui nem em lote: só pelo terminal do servidor.</li>
               <li>Desativar encerra na hora todas as sessões da pessoa.</li>

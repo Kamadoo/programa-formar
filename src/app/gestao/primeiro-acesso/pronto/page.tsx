@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { gestorAtual } from '@/lib/auth/sessao';
 import { portalAguardandoDoGestor } from '@/lib/auth/primeiro-acesso-gestor';
+import { gestorUsaDuasEtapas } from '@/lib/auth/duas-etapas';
 import { MoldeAcesso } from '@/app/(acesso)/MoldeAcesso';
 import css from '@/app/(acesso)/acesso.module.css';
 
@@ -13,10 +14,11 @@ export default async function Page() {
   const g = await gestorAtual();
   if (!g) redirect('/entrar');
   const temPortal = await portalAguardandoDoGestor(g.id);
+  const duas = gestorUsaDuasEtapas(g);
   return (
     <MoldeAcesso
       gestao
-      etapa="Passo 4 de 4 · Pronto"
+      etapa={duas ? 'Passo 4 de 4 · Pronto' : 'Passo 3 de 3 · Pronto'}
       titulo="Acesso ativado"
       subtitulo="Anote seu usuário: é com ele que você vai entrar daqui para a frente."
     >
@@ -28,7 +30,7 @@ export default async function Page() {
         </div>
       </div>
       <ul className="pilha g6 pequeno texto-2">
-        <li>Para entrar: usuário + senha + código do aplicativo autenticador.</li>
+        <li>Para entrar: usuário + senha{duas ? ' + código do aplicativo autenticador' : ''}.</li>
         <li>O usuário também aparece em Minha conta.</li>
       </ul>
       {temPortal ? (

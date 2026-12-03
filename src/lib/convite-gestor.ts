@@ -8,7 +8,7 @@ type Alvo = { id: string; nome: string; email: string; usuario: string };
 
 /**
  * Convite da gestão: o primeiro acesso é feito em /primeiro-acesso (a mesma tela do portal) com o CPF ou CNPJ cadastrado
- * (código no e-mail → autenticador → senha), igual ao portal do servidor.
+ * (código no e-mail → senha), igual ao portal do servidor.
  * Cada envio fica registrado em `convite_gestor`, para a tela mostrar quando o convite saiu.
  */
 export async function enviarConviteGestor(g: Alvo, motivo: 'novo' | 'zerado', adminId: string, tx?: Tx) {

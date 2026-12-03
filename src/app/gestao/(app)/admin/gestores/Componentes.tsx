@@ -300,7 +300,7 @@ export function AcoesGestor({
                 id={id}
                 acao="zerar_acesso"
                 rotulo="Zerar acesso"
-                confirmar={`Zerar o acesso de ${nome}? A senha e o aplicativo autenticador deixam de valer, as sessões são encerradas e a pessoa recebe um e-mail para refazer o primeiro acesso com o CPF ou CNPJ.`}
+                confirmar={`Zerar o acesso de ${nome}? A senha deixa de valer, as sessões são encerradas e a pessoa recebe um e-mail para refazer o primeiro acesso com o CPF ou CNPJ.`}
               />
             ) : (
               <Opcao

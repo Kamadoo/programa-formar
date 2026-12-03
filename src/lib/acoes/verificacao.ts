@@ -43,6 +43,7 @@ export async function ativarVerificacao(_: ResultadoAtivacao, form: FormData): P
   if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
+  if (!g.duasEtapas) redirect('/entrar');
   if (g.totpAtivo) redirect('/gestao/verificacao');
   const chave = 'mfa:' + g.id;
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
@@ -82,6 +83,7 @@ export async function concluirAtivacao() {
   if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
+  if (!g.duasEtapas) redirect('/entrar');
   if (!g.totpAtivo || !(await segundaEtapaOkNestaSessao())) redirect('/gestao/verificacao');
   await d_login(g.id);
   await concluirSegundaEtapa(g.id);
@@ -106,6 +108,7 @@ export async function verificarSegundaEtapa(_: Resultado, form: FormData): Promi
   if (!g) redirect('/entrar');
   // Primeiro acesso pela metade (sem senha): só pelo fluxo próprio.
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
+  if (!g.duasEtapas) redirect('/entrar');
   if (!g.totpAtivo) redirect('/gestao/verificacao');
   if (await segundaEtapaOkNestaSessao()) await concluirAtivacao();
   const chave = 'mfa:' + g.id;

@@ -2,11 +2,11 @@
 
 /**
  * Acesso do servidor ao portal (mesmo modelo do Oficineiro+):
- * - Primeiro acesso: CPF → código no e-mail institucional → aplicativo autenticador → senha → usuário gerado automaticamente.
+ * - Primeiro acesso: CPF → código no e-mail institucional → senha → usuário gerado automaticamente.
  *   A mesma tela atende as contas da gestão (CPF ou CNPJ): se o documento for de uma conta da gestão
  *   aguardando o primeiro acesso, o código vai para ela (src/lib/auth/primeiro-acesso-gestor.ts).
  *   Quem tem as duas contas com o mesmo CPF ativa uma de cada vez: primeiro o portal, depois a gestão.
- * - Login: usuário + senha + código do aplicativo (ou um código de recuperação).
+ * - Login: usuário + senha (sem aplicativo autenticador: o site só abre na rede interna).
  * - O CPF só é usado para ativar a conta e para lembrar o usuário; nunca para entrar.
  * As respostas dos pedidos de código são sempre iguais, para não revelar quem está cadastrado.
  */
@@ -16,10 +16,9 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
-import { decifrarOuNulo, hashCpf, hashDocumento, sha256 } from '@/lib/cripto';
+import { hashCpf, hashDocumento, sha256 } from '@/lib/cripto';
 import { avisarSenhaAlterada, enfileirarCodigo, enviarTexto, site } from '@/lib/email';
 import { textoLembrarUsuario } from '@/lib/email-textos';
-import { INSTITUCIONAL } from '@/lib/institucional';
 import {
   documentoValido,
   normalizarDocumento,
@@ -41,13 +40,9 @@ import {
   concluirSegundaEtapa,
   encerrarSessao,
   encerrarTodasSessoes,
-  exigirServidor,
   iniciarSessao,
-  marcarSegundaEtapaOk,
-  segundaEtapaOkNestaSessao,
   servidorParcial
 } from '@/lib/auth/sessao';
-import { conferirCodigo, gerarCodigosRecuperacao, normalizarRecuperacao } from '@/lib/auth/totp';
 
 const MSG_BLOQUEIO = 'Muitas tentativas sem sucesso. Aguarde alguns minutos e tente de novo.';
 const CODIGO_MIN = 10;
@@ -56,7 +51,6 @@ const MSG_CODIGO_ENVIADO =
 const MSG_DOCUMENTO = 'Digite o CPF (11 números) ou o CNPJ (14 caracteres) completo.';
 
 type Finalidade = 'primeiro_acesso' | 'redefinir_senha';
-export type ResultadoCodigos = (NonNullable<Resultado> & { codigos?: string[] }) | null;
 
 /* ----------------------------- apoio ------------------------------ */
 
@@ -176,25 +170,7 @@ async function garantirUsuario(servidorId: string, nomeCompleto: string, atual: 
   throw new Error('Não foi possível gerar o usuário.');
 }
 
-async function salvarCodigosRecuperacao(servidorId: string) {
-  const codigos = gerarCodigosRecuperacao();
-  const d = await db();
-  await d.transaction(async tx => {
-    await tx.delete(s.codigoRecuperacaoServidor).where(eq(s.codigoRecuperacaoServidor.servidorId, servidorId));
-    await tx
-      .insert(s.codigoRecuperacaoServidor)
-      .values(codigos.map(c => ({ servidorId, hash: sha256(normalizarRecuperacao(c)) })));
-  });
-  return codigos;
-}
-
 /* -------------------------- primeiro acesso -------------------------- */
-
-// Segredo do aplicativo que não abre mais (ex.: chave trocada). Não conta como tentativa errada.
-const MSG_SEGREDO_ILEGIVEL_SV =
-  'Não foi possível conferir o código do aplicativo nesta conta: o aplicativo autenticador precisa ser configurado de novo. Entre com um dos códigos de recuperação ou escreva para ' +
-  INSTITUCIONAL.emailAtendimento +
-  ' pedindo para zerar seu acesso.';
 
 /** Servidor com esse CPF que ainda não concluiu o primeiro acesso. */
 async function servidorAguardandoPrimeiroAcesso(cpf: string) {
@@ -271,55 +247,12 @@ async function iniciarPrimeiroAcessoServidor(
     acao: 'primeiro_acesso_codigo_ok',
     entidade: 'usuario_portal'
   });
-  redirect('/primeiro-acesso/autenticador');
-}
-
-/** Lê o código do aplicativo no cadastro e mostra os códigos de recuperação. */
-export async function ativarAutenticadorServidor(_: ResultadoCodigos, form: FormData): Promise<ResultadoCodigos> {
-  const p = await servidorParcial();
-  if (!p) redirect('/primeiro-acesso');
-  if (p.cadastroConcluido || p.totpAtivo) redirect('/primeiro-acesso/senha');
-  const chave = 'mfa-sv:' + p.id;
-  if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
-  const d = await db();
-  const [c] = await d
-    .select({ pendente: s.usuarioPortal.totpPendente })
-    .from(s.usuarioPortal)
-    .where(eq(s.usuarioPortal.servidorId, p.id))
-    .limit(1);
-  if (!c?.pendente) return falha('Recarregue a página e leia o QR code de novo.');
-  const pendente = decifrarOuNulo(c.pendente, 'totp pendente servidor');
-  if (!pendente) {
-    await d.update(s.usuarioPortal).set({ totpPendente: null }).where(eq(s.usuarioPortal.servidorId, p.id));
-    return falha('Recarregue a página e leia o novo QR code.');
-  }
-  const passo = conferirCodigo(pendente, String(form.get('codigo') ?? ''), null);
-  if (passo === null) {
-    await registrarFalha(chave);
-    return falha('Código incorreto. Confira se o relógio do celular está certo e use o código atual do aplicativo.');
-  }
-  await limparFalhas(chave);
-  await d
-    .update(s.usuarioPortal)
-    .set({ totpSegredo: c.pendente, totpPendente: null, totpAtivadoEm: new Date(), totpUltimoPasso: passo })
-    .where(eq(s.usuarioPortal.servidorId, p.id));
-  const codigos = await salvarCodigosRecuperacao(p.id);
-  await marcarSegundaEtapaOk('servidor');
-  await auditar({ atorTipo: 'servidor', atorId: p.id, acao: 'ativar_2fa', entidade: 'usuario_portal' });
-  return { ok: true, mensagem: 'Aplicativo autenticador ativado.', t: Date.now(), codigos };
-}
-
-/** Depois de guardar os códigos de recuperação: segue para criar a senha. */
-export async function concluirAutenticadorServidor() {
-  const p = await servidorParcial();
-  if (!p) redirect('/primeiro-acesso');
-  redirect(p.totpAtivo ? '/primeiro-acesso/senha' : '/primeiro-acesso/autenticador');
+  redirect('/primeiro-acesso/senha');
 }
 
 export async function definirSenhaPrimeiroAcesso(_: Resultado, form: FormData): Promise<Resultado> {
   const p = await servidorParcial();
   if (!p) redirect('/primeiro-acesso');
-  if (!p.totpAtivo || !(await segundaEtapaOkNestaSessao('servidor'))) redirect('/primeiro-acesso/autenticador');
   if (p.cadastroConcluido) redirect('/entrar');
   const senha = String(form.get('senha') ?? '');
   const problema = problemaSenha(senha);
@@ -343,60 +276,6 @@ export async function definirSenhaPrimeiroAcesso(_: Resultado, form: FormData): 
 }
 
 /* ------------------------------- login ------------------------------- */
-
-/** Segunda etapa do login: código do aplicativo ou um código de recuperação. */
-export async function verificarCodigoServidor(_: Resultado, form: FormData): Promise<Resultado> {
-  const p = await servidorParcial();
-  if (!p) redirect('/entrar');
-  if (!p.cadastroConcluido || !p.totpAtivo) redirect('/primeiro-acesso');
-  const chave = 'mfa-sv:' + p.id;
-  if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
-
-  const entrada = String(form.get('codigo') ?? '').slice(0, 20);
-  const d = await db();
-  const [c] = await d.select().from(s.usuarioPortal).where(eq(s.usuarioPortal.servidorId, p.id)).limit(1);
-  let ok = false;
-  let usouRecuperacao = false;
-  if (/^\s*\d{3}\s?\d{3}\s*$/.test(entrada)) {
-    const segredo = decifrarOuNulo(c.totpSegredo!, 'totp servidor');
-    if (!segredo) return falha(MSG_SEGREDO_ILEGIVEL_SV);
-    const passo = conferirCodigo(segredo, entrada, c.totpUltimoPasso);
-    if (passo !== null) {
-      ok = true;
-      await d.update(s.usuarioPortal).set({ totpUltimoPasso: passo }).where(eq(s.usuarioPortal.servidorId, p.id));
-    }
-  } else {
-    const usado = await d
-      .update(s.codigoRecuperacaoServidor)
-      .set({ usadoEm: new Date() })
-      .where(
-        and(
-          eq(s.codigoRecuperacaoServidor.servidorId, p.id),
-          eq(s.codigoRecuperacaoServidor.hash, sha256(normalizarRecuperacao(entrada))),
-          isNull(s.codigoRecuperacaoServidor.usadoEm)
-        )
-      )
-      .returning({ id: s.codigoRecuperacaoServidor.id });
-    ok = usado.length > 0;
-    usouRecuperacao = ok;
-  }
-  if (!ok) {
-    await registrarFalha(chave);
-    await auditar({ atorTipo: 'servidor', atorId: p.id, acao: 'falha_2fa', entidade: 'sessao' });
-    return falha('Código incorreto ou já usado.');
-  }
-  await limparFalhas(chave);
-  await d.update(s.usuarioPortal).set({ ultimoLoginEm: new Date() }).where(eq(s.usuarioPortal.servidorId, p.id));
-  await auditar({
-    atorTipo: 'servidor',
-    atorId: p.id,
-    acao: 'login',
-    entidade: 'sessao',
-    detalhes: { segundaEtapa: usouRecuperacao ? 'codigo_recuperacao' : 'aplicativo' }
-  });
-  await concluirSegundaEtapa(p.id, 'servidor');
-  redirect(usouRecuperacao ? '/portal/conta?recuperacao=1' : '/portal');
-}
 
 export async function cancelarAcessoServidor() {
   await encerrarSessao('servidor');
@@ -488,27 +367,4 @@ export async function lembrarUsuario(_: Resultado, form: FormData): Promise<Resu
   return sucesso(
     'Se o CPF estiver cadastrado e o primeiro acesso já tiver sido feito, enviamos seu usuário para o e-mail institucional.'
   );
-}
-
-/* ----------------------------- minha conta ----------------------------- */
-
-/** Gera novos códigos de recuperação (pede o código atual do aplicativo). */
-export async function novosCodigosRecuperacaoServidor(_: ResultadoCodigos, form: FormData): Promise<ResultadoCodigos> {
-  const sv = await exigirServidor();
-  const chave = 'mfa-sv:' + sv.id;
-  if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
-  const d = await db();
-  const [c] = await d.select().from(s.usuarioPortal).where(eq(s.usuarioPortal.servidorId, sv.id)).limit(1);
-  const segredo = c?.totpSegredo ? decifrarOuNulo(c.totpSegredo, 'totp servidor') : null;
-  if (c?.totpSegredo && !segredo) return falha(MSG_SEGREDO_ILEGIVEL_SV);
-  const passo = segredo ? conferirCodigo(segredo, String(form.get('codigo') ?? ''), c.totpUltimoPasso) : null;
-  if (passo === null) {
-    await registrarFalha(chave);
-    return falha('Código do aplicativo incorreto.');
-  }
-  await limparFalhas(chave);
-  await d.update(s.usuarioPortal).set({ totpUltimoPasso: passo }).where(eq(s.usuarioPortal.servidorId, sv.id));
-  const codigos = await salvarCodigosRecuperacao(sv.id);
-  await auditar({ atorTipo: 'servidor', atorId: sv.id, acao: 'novos_codigos_recuperacao', entidade: 'usuario_portal' });
-  return { ok: true, mensagem: 'Novos códigos gerados. Os anteriores deixaram de valer.', t: Date.now(), codigos };
 }

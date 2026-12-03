@@ -20,6 +20,8 @@ export default async function Verificacao() {
   const g = await gestorParcial();
   if (!g) redirect('/entrar');
   if (!g.cadastroConcluido) redirect('/gestao/primeiro-acesso/autenticador');
+  // Conta sem segunda etapa: o login já entra direto; uma sessão parcial antiga só volta para a entrada.
+  if (!g.duasEtapas) redirect('/entrar');
 
   // Acabou de ativar nesta sessão: mantém o mesmo componente na tela para mostrar os códigos de recuperação.
   if (g.totpAtivo && (await segundaEtapaOkNestaSessao())) {

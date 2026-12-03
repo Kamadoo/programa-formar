@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CircleCheck } from 'lucide-react';
-import { gestorAtual, gestorParcial, servidorAtual, servidorParcial } from '@/lib/auth/sessao';
+import { gestorAtual, gestorParcial, servidorAtual } from '@/lib/auth/sessao';
 import { MoldeAcesso } from '../MoldeAcesso';
 import { FormEntrar } from './FormEntrar';
 
@@ -11,10 +11,9 @@ export const metadata: Metadata = { title: 'Entrar' };
 /** Entrada única: servidores e gestão usam usuário + senha; cada um segue para a própria área. */
 export default async function Page({ searchParams }: PageProps<'/entrar'>) {
   if (await gestorAtual()) redirect('/gestao');
-  if (await gestorParcial()) redirect('/gestao/verificacao');
+  const gp = await gestorParcial();
+  if (gp?.duasEtapas && gp.cadastroConcluido) redirect('/gestao/verificacao');
   if (await servidorAtual()) redirect('/portal');
-  const p = await servidorParcial();
-  if (p?.cadastroConcluido) redirect('/entrar/verificacao');
   const { senha } = await searchParams;
   return (
     <MoldeAcesso
