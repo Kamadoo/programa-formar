@@ -6,7 +6,7 @@ import { pedirCodigoSenha, redefinirSenhaComCodigo } from '@/lib/acoes/portal-ac
 import { BotaoEnviar } from '@/components/FormAcao';
 import { CampoCodigoEmail, CamposNovaSenha } from '../Campos';
 
-/** Usuário → código no e-mail → nova senha. O código do aplicativo continua sendo pedido no login. */
+/** Usuário → código no e-mail → nova senha. */
 export function FormEsqueciSenha() {
   const [usuario, setUsuario] = useState('');
   const [pedido, pedir] = useActionState(pedirCodigoSenha, null);

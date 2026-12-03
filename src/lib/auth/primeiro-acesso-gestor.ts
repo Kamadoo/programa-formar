@@ -13,6 +13,7 @@ import { auditar } from '@/lib/auditoria';
 import { decifrarOuNulo, hashCpf, hashDocumento, sha256 } from '@/lib/cripto';
 import { enfileirarCodigo } from '@/lib/email';
 import { documentoValido, tipoDocumento } from '@/lib/dominio/regras';
+import { gestorUsaDuasEtapas } from '@/lib/auth/duas-etapas';
 import { encerrarSessao, encerrarTodasSessoes, iniciarSessao } from '@/lib/auth/sessao';
 
 const CODIGO_MIN = 10;
@@ -85,7 +86,7 @@ export async function consumirCodigoPrimeiroAcessoGestor(gestorId: string, codig
   return usados.length > 0;
 }
 
-/** Código do e-mail conferido: recomeça o cadastro do zero e segue para o autenticador. */
+/** Código do e-mail conferido: recomeça o cadastro do zero e segue para o autenticador (se a conta usar) ou para a senha. */
 export async function iniciarPrimeiroAcessoGestor(gestorId: string): Promise<never> {
   const d = await db();
   await d
@@ -93,6 +94,11 @@ export async function iniciarPrimeiroAcessoGestor(gestorId: string): Promise<nev
     .set({ totpSegredo: null, totpPendente: null, totpAtivadoEm: null, totpUltimoPasso: null })
     .where(eq(s.gestor.id, gestorId));
   await d.delete(s.codigoRecuperacao).where(eq(s.codigoRecuperacao.gestorId, gestorId));
+  const [g] = await d
+    .select({ usuario: s.gestor.usuario, perfil: s.gestor.perfil })
+    .from(s.gestor)
+    .where(eq(s.gestor.id, gestorId))
+    .limit(1);
   await encerrarTodasSessoes('gestor', gestorId);
   await encerrarSessao('gestor');
   await iniciarSessao('gestor', gestorId, 'senha');
@@ -103,7 +109,7 @@ export async function iniciarPrimeiroAcessoGestor(gestorId: string): Promise<nev
     entidade: 'gestor',
     entidadeId: gestorId
   });
-  redirect('/gestao/primeiro-acesso/autenticador');
+  redirect(g && gestorUsaDuasEtapas(g) ? '/gestao/primeiro-acesso/autenticador' : '/gestao/primeiro-acesso/senha');
 }
 
 /* -------- mesma pessoa nas duas áreas (aviso na tela final do primeiro acesso) -------- */

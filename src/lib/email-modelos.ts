@@ -115,7 +115,7 @@ export function emailCodigo(opcoes: {
   const primeiro = finalidade === 'primeiro_acesso';
   const titulo = primeiro ? 'Seu código de primeiro acesso' : 'Seu código para criar uma nova senha';
   const intro = primeiro
-    ? `Use o código abaixo na tela de <strong>primeiro acesso</strong> ${local}. Depois você vai cadastrar o aplicativo autenticador e criar sua senha.`
+    ? `Use o código abaixo na tela de <strong>primeiro acesso</strong> ${local}. Depois você vai criar sua senha.`
     : `Recebemos um pedido para criar uma <strong>nova senha</strong> ${local === 'do portal do servidor' ? 'no portal do servidor' : 'na gestão de formações'}. Use o código abaixo na tela &ldquo;Esqueci a senha&rdquo;.`;
   const corpo =
     paragrafo(`Olá, ${esc(nome)}.`) +
@@ -171,7 +171,7 @@ export function emailSenhaAlterada(opcoes: { nome: string; quando: Date; siteUrl
 const PASSOS_CONVITE = [
   'Abra o portal do servidor pelo botão abaixo e clique em <strong>Ative seu acesso</strong>.',
   'Informe o seu CPF. Enviaremos um código de 6 números para este e-mail.',
-  'Digite o código e cadastre um aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator ou outro).',
+  'Digite o código que chegou no e-mail.',
   'Crie a sua senha. No final, a tela mostra o seu usuário para os próximos acessos.'
 ];
 

@@ -24,7 +24,8 @@ export default async function Page() {
   if (await gestorAtual()) redirect('/gestao');
   const g = await gestorParcial();
   if (!g) redirect('/primeiro-acesso');
-  if (g.cadastroConcluido) redirect('/gestao/verificacao');
+  if (g.cadastroConcluido) redirect('/entrar');
+  if (!g.duasEtapas) redirect('/gestao/primeiro-acesso/senha');
 
   const titulo = 'Cadastre o aplicativo autenticador';
   const etapa = 'Passo 2 de 4 · Proteger a conta';
@@ -43,7 +44,7 @@ export default async function Page() {
       gestao
       etapa={etapa}
       titulo={titulo}
-      subtitulo="Obrigatório na gestão. Além da senha, você vai usar um código do celular a cada acesso."
+      subtitulo="Obrigatório nesta conta. Além da senha, você vai usar um código do celular a cada acesso."
     >
       <AtivarVerificacao qrDataUri={cfg.qrDataUri} segredo={cfg.segredoFormatado} {...acoes} />
     </MoldeAcesso>

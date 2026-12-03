@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { definirSenhaPrimeiroAcesso } from '@/lib/acoes/portal-acesso';
-import { segundaEtapaOkNestaSessao, servidorAtual, servidorParcial } from '@/lib/auth/sessao';
+import { servidorAtual, servidorParcial } from '@/lib/auth/sessao';
 import { MoldeAcesso } from '../../MoldeAcesso';
 import { FormNovaSenha } from '../../FormNovaSenha';
 
@@ -11,13 +11,12 @@ export default async function Page() {
   if (await servidorAtual()) redirect('/portal');
   const p = await servidorParcial();
   if (!p) redirect('/primeiro-acesso');
-  if (p.cadastroConcluido) redirect('/entrar/verificacao');
-  if (!p.totpAtivo || !(await segundaEtapaOkNestaSessao('servidor'))) redirect('/primeiro-acesso/autenticador');
+  if (p.cadastroConcluido) redirect('/entrar');
   return (
     <MoldeAcesso
-      etapa="Passo 3 de 4 · Senha"
+      etapa="Passo 2 de 3 · Senha"
       titulo="Crie sua senha"
-      subtitulo="Você vai usar esta senha junto com o código do aplicativo para entrar."
+      subtitulo="Você vai usar esta senha junto com o seu usuário para entrar."
     >
       <FormNovaSenha acao={definirSenhaPrimeiroAcesso} />
     </MoldeAcesso>

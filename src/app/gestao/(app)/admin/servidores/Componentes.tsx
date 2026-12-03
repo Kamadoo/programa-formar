@@ -27,12 +27,12 @@ export function AlternarServidor({ id, nome, ativo }: { id: string; nome: string
   );
 }
 
-/** Para quem perdeu o celular e os códigos de recuperação: refaz o primeiro acesso. */
+/** Para quem esqueceu tudo ou teve a conta usada por outra pessoa: refaz o primeiro acesso. */
 export function ZerarAcesso({ id, nome }: { id: string; nome: string }) {
   return (
     <FormAcao
       acao={zerarAcessoPortal}
-      confirmar={`Zerar o acesso de ${nome} ao portal? A senha e o aplicativo autenticador deixam de valer e a pessoa recebe um e-mail para refazer o primeiro acesso (com CPF e código). Use só depois de confirmar que é mesmo a pessoa pedindo.`}
+      confirmar={`Zerar o acesso de ${nome} ao portal? A senha deixa de valer e a pessoa recebe um e-mail para refazer o primeiro acesso (com CPF e código). Use só depois de confirmar que é mesmo a pessoa pedindo.`}
       rotuloConfirmar="Zerar acesso"
       perigo
     >

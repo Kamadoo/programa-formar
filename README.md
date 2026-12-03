@@ -45,7 +45,7 @@ Presença lançada por encontro, com frequência calculada na hora e certificado
   </tr>
   <tr>
     <td><img src="docs/imagens/12-validacao.png" alt="Validação pública de certificado"><br><sub><b>Validação pública</b>: qualquer pessoa confere a autenticidade pelo código.</sub></td>
-    <td><img src="docs/imagens/01-entrada-gestao.png" alt="Tela de entrada"><br><sub><b>Acesso</b>: uma só entrada para gestão e servidores, com usuário, senha e verificação em duas etapas.</sub></td>
+    <td><img src="docs/imagens/01-entrada-gestao.png" alt="Tela de entrada"><br><sub><b>Acesso</b>: uma só entrada para gestão e servidores, com usuário e senha (duas etapas nas contas de administração).</sub></td>
   </tr>
 </table>
 
@@ -62,7 +62,7 @@ Presença lançada por encontro, com frequência calculada na hora e certificado
 | --- | --- |
 | **Administração** | Contas da gestão por convite, edição de contas, importação em lote da base de servidores (.xlsx/.csv com prévia), fila de e-mails e auditoria com filtros e exportação. |
 | **Gestão** | Formações e encontros, vínculo de servidores, lançamento de presença, conferência dos certificados abaixo da frequência mínima e modelos de certificado. |
-| **Portal do servidor** | Primeiro acesso por CPF e código no e-mail, login com usuário, senha e aplicativo autenticador, acompanhamento da frequência e download dos certificados em PDF. |
+| **Portal do servidor** | Primeiro acesso por CPF e código no e-mail, login com usuário e senha, acompanhamento da frequência e download dos certificados em PDF. |
 | **Validação pública** | Qualquer pessoa confere a autenticidade de um certificado pelo código impresso no verso. |
 
 ## Tecnologias
@@ -85,7 +85,7 @@ npm run db:reset   # cria o banco local e carrega os dados fictícios
 npm run dev        # http://localhost:3000
 ```
 
-As contas de teste estão no início de [`scripts/seed.ts`](scripts/seed.ts); a gestão entra com usuário (`admin.teste`, `ana.formadora`), não com e-mail, e exige verificação em duas etapas: no primeiro acesso, leia o QR code com um aplicativo autenticador. Em desenvolvimento, os e-mails não são enviados e aparecem em `/dev/emails`.
+As contas de teste estão no início de [`scripts/seed.ts`](scripts/seed.ts); a gestão entra com usuário (`admin.teste`, `ana.formadora`), não com e-mail, e o administrador usa verificação em duas etapas: no primeiro acesso, leia o QR code com um aplicativo autenticador. A variável `DUAS_ETAPAS` escolhe quais contas usam o aplicativo. Em desenvolvimento, os e-mails não são enviados e aparecem em `/dev/emails`.
 
 > O PGlite aceita um processo por vez: pare o `npm run dev` antes de rodar `npm run db:reset`.
 
@@ -141,7 +141,7 @@ Resumo (detalhes em [docs/seguranca.md](docs/seguranca.md)):
 
 - CPF cifrado com AES-256-GCM e buscável apenas por HMAC; as telas mostram só `***.456.789-**`.
 - Senhas com Argon2id; sessões em cookie `__Host-`, `HttpOnly`, `SameSite`, com token guardado só como hash.
-- Verificação em duas etapas (TOTP) com códigos de recuperação, bloqueio progressivo de tentativas e resposta com tempo constante.
+- Verificação em duas etapas (TOTP) configurável por conta, com códigos de recuperação, bloqueio progressivo de tentativas e resposta com tempo constante.
 - CSP com nonce, sem `unsafe-inline` para scripts e sem recursos de terceiros.
 - Auditoria só de inclusão: o banco recusa alteração e exclusão.
 

@@ -15,7 +15,7 @@ export default async function Page() {
   const temGestao = await gestaoAguardandoDoServidor(s.id);
   return (
     <MoldeAcesso
-      etapa="Passo 4 de 4 · Pronto"
+      etapa="Passo 3 de 3 · Pronto"
       titulo="Acesso ativado"
       subtitulo="Anote seu usuário: é com ele que você vai entrar daqui para a frente."
     >
@@ -27,7 +27,7 @@ export default async function Page() {
         </div>
       </div>
       <ul className="pilha g6 pequeno texto-2">
-        <li>Para entrar: usuário + senha + código do aplicativo autenticador.</li>
+        <li>Para entrar: usuário + senha.</li>
         <li>
           Esqueceu o usuário? Use &ldquo;Esqueci o usuário&rdquo; na tela de entrada — enviamos para o seu e-mail.
         </li>

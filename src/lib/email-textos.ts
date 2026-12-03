@@ -23,7 +23,7 @@ export function textoConviteGestor(
       o.motivo === 'novo'
         ? 'Programa Formar: seu acesso à gestão'
         : 'Programa Formar: refaça o primeiro acesso à gestão',
-    texto: `Olá, ${primeiroNome(o.nome)}.\n\n${o.motivo === 'novo' ? 'Você recebeu acesso à gestão de formações do Programa Formar.' : 'A administração do Programa Formar zerou o acesso da sua conta na gestão (senha e aplicativo autenticador). Para voltar a entrar, refaça o primeiro acesso.'}\n\nSeu usuário de acesso é: ${o.usuario}\nGuarde-o: é com ele (e não com o e-mail nem com o documento) que você entra na gestão.\n\nPara ativar o acesso:\n1. Abra ${url(site, '/primeiro-acesso')}\n2. Informe o CPF ou o CNPJ cadastrado na sua conta.\n3. Digite o código que chegará neste e-mail.\n4. Cadastre o aplicativo autenticador no celular e crie sua senha.\n\nSe você não esperava este e-mail, escreva para ${CONTATO}.`
+    texto: `Olá, ${primeiroNome(o.nome)}.\n\n${o.motivo === 'novo' ? 'Você recebeu acesso à gestão de formações do Programa Formar.' : 'A administração do Programa Formar zerou o acesso da sua conta na gestão (senha). Para voltar a entrar, refaça o primeiro acesso.'}\n\nSeu usuário de acesso é: ${o.usuario}\nGuarde-o: é com ele (e não com o e-mail nem com o documento) que você entra na gestão.\n\nPara ativar o acesso:\n1. Abra ${url(site, '/primeiro-acesso')}\n2. Informe o CPF ou o CNPJ cadastrado na sua conta.\n3. Digite o código que chegará neste e-mail.\n4. Crie sua senha.\n\nSe você não esperava este e-mail, escreva para ${CONTATO}.`
   };
 }
 
@@ -34,7 +34,7 @@ export function textoAcessoPortalZerado(o: { nome: string }, site: string): Text
     texto: `Olá, ${primeiroNome(o.nome)}.
 
 A administração do Programa Formar redefiniu seu acesso ao portal do servidor, a seu pedido ou por segurança.
-Para voltar a entrar, faça o primeiro acesso de novo em ${url(site, '/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e do aplicativo autenticador no celular. Seu usuário continua o mesmo.
+Para voltar a entrar, faça o primeiro acesso de novo em ${url(site, '/primeiro-acesso')} — você vai precisar do seu CPF e deste e-mail. Seu usuário continua o mesmo.
 
 Se você não pediu isso, escreva para ${CONTATO}.`
   };
@@ -61,7 +61,7 @@ export function textoVinculo(
       ? `Entre no portal com seu usuário e sua senha: ${url(site, '/entrar')}`
       : o.situacao === 'sem_cpf'
         ? 'Seu acesso ao portal será liberado assim que seu cadastro for concluído pela SEMED. Depois disso, você receberá o convite de primeiro acesso.'
-        : `Como é seu primeiro acesso, ative sua conta em ${url(site, '/primeiro-acesso')} — você vai precisar do seu CPF, deste e-mail e de um aplicativo autenticador no celular.`;
+        : `Como é seu primeiro acesso, ative sua conta em ${url(site, '/primeiro-acesso')} — você vai precisar do seu CPF e deste e-mail.`;
   return {
     assunto: 'Programa Formar: você foi vinculado(a) a uma formação',
     texto: `Olá, ${primeiroNome(o.nome)}.\n\nVocê foi vinculado(a) à formação "${o.titulo}".\nNo portal do servidor você acompanha sua frequência e, ao final, baixa o certificado.\n\n${instrucao}`
@@ -114,7 +114,7 @@ export function textoUsuarioGestaoMudou(
   site: string
 ): Texto {
   const comoEntrar = o.ativado
-    ? 'Sua senha e o aplicativo autenticador continuam os mesmos: só o usuário mudou.'
+    ? 'Sua senha continua a mesma: só o usuário mudou.'
     : `Se você ainda não ativou a conta, faça o primeiro acesso em ${url(site, '/primeiro-acesso')} e depois entre com o usuário novo.`;
   return {
     assunto: 'Programa Formar: seu usuário da gestão mudou',

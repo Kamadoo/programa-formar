@@ -6,6 +6,7 @@ import { falha, type Resultado } from '@/lib/acao';
 import { auditar } from '@/lib/auditoria';
 import { conferirSenha } from '@/lib/auth/senha';
 import { bloqueadoAte, limparFalhas, registrarFalha, tempoMinimo } from '@/lib/auth/limite';
+import { gestorUsaDuasEtapas } from '@/lib/auth/duas-etapas';
 import { encerrarSessao, iniciarSessao } from '@/lib/auth/sessao';
 import { usuarioValido } from '@/lib/dominio/regras';
 
@@ -14,7 +15,8 @@ const MSG_NAO_CONFERE = 'Usuário ou senha não conferem. Confira e tente de nov
 
 /**
  * Login único (gestão e portal do servidor): usuário + senha.
- * O usuário é procurado nas duas áreas; quem confere segue para a segunda etapa da própria área.
+ * O usuário é procurado nas duas áreas. Só as contas da gestão em DUAS_ETAPAS seguem para o
+ * código do aplicativo; as demais (e todo o portal) entram direto.
  * As duas senhas são sempre conferidas, para o tempo de resposta não revelar onde a conta existe.
  * Fica fora de um arquivo 'use server' de propósito: só a ação `entrar` é chamável pelo navegador.
  */
@@ -62,6 +64,14 @@ export async function entrarComUsuario(form: FormData): Promise<Resultado> {
       await auditar({ atorTipo: 'gestor', atorId: g.id, acao: 'login_conta_teste', entidade: 'sessao' });
       redirect('/gestao');
     }
+    if (!gestorUsaDuasEtapas(g)) {
+      if (!g.primeiroAcessoEm) return falha('Conclua o primeiro acesso para entrar.');
+      await encerrarSessao('gestor');
+      await (await db()).update(s.gestor).set({ ultimoLoginEm: new Date() }).where(eq(s.gestor.id, g.id));
+      await iniciarSessao('gestor', g.id, 'completa', lembrar);
+      await auditar({ atorTipo: 'gestor', atorId: g.id, acao: 'login', entidade: 'sessao' });
+      redirect('/gestao');
+    }
     // Senha correta = só a primeira etapa. O acesso só libera depois do código do aplicativo.
     await iniciarSessao('gestor', g.id, 'senha', lembrar);
     await auditar({ atorTipo: 'gestor', atorId: g.id, acao: 'senha_ok', entidade: 'sessao' });
@@ -78,9 +88,11 @@ export async function entrarComUsuario(form: FormData): Promise<Resultado> {
     await auditar({ atorTipo: 'servidor', atorId: sv.id, acao: 'login_conta_teste', entidade: 'sessao' });
     redirect('/portal');
   }
-  if (!conta.totpSegredo || !conta.primeiroAcessoEm) return falha('Conclua o primeiro acesso para entrar.');
+  if (!conta.primeiroAcessoEm) return falha('Conclua o primeiro acesso para entrar.');
+  // Portal do servidor: usuário e senha bastam (o site só abre na rede interna).
   await encerrarSessao('servidor');
-  await iniciarSessao('servidor', sv.id, 'senha', lembrar);
-  await auditar({ atorTipo: 'servidor', atorId: sv.id, acao: 'senha_ok', entidade: 'sessao' });
-  redirect('/entrar/verificacao');
+  await d.update(s.usuarioPortal).set({ ultimoLoginEm: new Date() }).where(eq(s.usuarioPortal.servidorId, sv.id));
+  await iniciarSessao('servidor', sv.id, 'completa', lembrar);
+  await auditar({ atorTipo: 'servidor', atorId: sv.id, acao: 'login', entidade: 'sessao' });
+  redirect('/portal');
 }

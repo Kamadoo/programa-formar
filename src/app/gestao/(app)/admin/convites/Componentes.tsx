@@ -164,7 +164,7 @@ export function ListaConvites({ linhas, total, tipo }: { linhas: LinhaConvite[];
           </h2>
           <p className="pequeno texto-3">
             {tipo === 'gestao'
-              ? 'Cada pessoa recebe o usuário de acesso e o passo a passo do primeiro acesso à gestão (CPF ou CNPJ, código no e-mail, autenticador e senha).'
+              ? 'Cada pessoa recebe o usuário de acesso e o passo a passo do primeiro acesso à gestão (CPF ou CNPJ, código no e-mail e senha).'
               : 'Cada pessoa recebe no e-mail institucional a apresentação do Programa Formar e o passo a passo do primeiro acesso. Quem ainda não tinha acesso ao portal passa a ter.'}
           </p>
           {naFila ? (

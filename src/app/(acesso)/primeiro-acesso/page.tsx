@@ -13,7 +13,7 @@ export default async function Page() {
   if (await gestorAtual()) redirect('/gestao');
   return (
     <MoldeAcesso
-      etapa="Passo 1 de 4 · Confirmar e-mail"
+      etapa="Passo 1 de 3 · Confirmar e-mail"
       titulo="Ative seu acesso"
       subtitulo="Informe seu CPF (ou o CNPJ, se a sua conta da gestão foi cadastrada com ele). Enviaremos um código para o e-mail da sua conta. O documento serve só para esta ativação: depois você entra com seu usuário."
       rodape={

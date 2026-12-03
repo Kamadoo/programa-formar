@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * Primeiro acesso da gestão, passos 2 a 4: aplicativo autenticador → senha → pronto.
+ * Primeiro acesso da gestão, passos seguintes: aplicativo autenticador (só contas em DUAS_ETAPAS) → senha → pronto.
  * O passo 1 (CPF ou CNPJ → código no e-mail) é a mesma tela do portal, /primeiro-acesso
  * (ações em portal-acesso.ts, apoio em src/lib/auth/primeiro-acesso-gestor.ts).
  * O usuário de login já existe desde o cadastro; o documento só serve para ativar a conta.
@@ -53,7 +53,7 @@ export async function ativarAutenticadorPrimeiroAcesso(
   form: FormData
 ): Promise<ResultadoCodigosGestor> {
   const g = await emPrimeiroAcesso();
-  if (g.totpAtivo) redirect('/gestao/primeiro-acesso/senha');
+  if (g.totpAtivo || !g.duasEtapas) redirect('/gestao/primeiro-acesso/senha');
   const chave = 'mfa:' + g.id;
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
   const d = await db();
@@ -87,7 +87,7 @@ export async function ativarAutenticadorPrimeiroAcesso(
 /** Depois de guardar os códigos de recuperação: segue para criar a senha. */
 export async function concluirAutenticadorPrimeiroAcesso() {
   const g = await emPrimeiroAcesso();
-  redirect(g.totpAtivo ? '/gestao/primeiro-acesso/senha' : '/gestao/primeiro-acesso/autenticador');
+  redirect(g.totpAtivo || !g.duasEtapas ? '/gestao/primeiro-acesso/senha' : '/gestao/primeiro-acesso/autenticador');
 }
 
 export async function cancelarPrimeiroAcessoGestor() {
@@ -99,7 +99,8 @@ export async function cancelarPrimeiroAcessoGestor() {
 
 export async function definirSenhaPrimeiroAcessoGestor(_: Resultado, form: FormData): Promise<Resultado> {
   const g = await emPrimeiroAcesso();
-  if (!g.totpAtivo || !(await segundaEtapaOkNestaSessao('gestor'))) redirect('/gestao/primeiro-acesso/autenticador');
+  if (g.duasEtapas && (!g.totpAtivo || !(await segundaEtapaOkNestaSessao('gestor'))))
+    redirect('/gestao/primeiro-acesso/autenticador');
   const senha = String(form.get('senha') ?? '');
   const problema = problemaSenha(senha);
   if (problema) return falha(problema, { senha: problema });

@@ -7,6 +7,7 @@ import { db, schema } from '@/db';
 import { sha256, tokenAleatorio } from '@/lib/cripto';
 import { COOKIE_GESTOR, COOKIE_SERVIDOR } from './cookies';
 import { proximoCorte } from './corte';
+import { gestorUsaDuasEtapas } from './duas-etapas';
 
 type Tipo = 'gestor' | 'servidor';
 type Etapa = 'senha' | 'completa';
@@ -141,7 +142,8 @@ export type GestorAtual = {
   perfil: 'gestor_nucleo' | 'admin';
 };
 /** cadastroConcluido = já criou a senha (primeiro acesso terminado). Sem isso, só vale o fluxo de primeiro acesso. */
-export type GestorParcial = GestorAtual & { totpAtivo: boolean; cadastroConcluido: boolean };
+/** duasEtapas = esta conta usa o aplicativo autenticador (ver src/lib/auth/duas-etapas.ts). */
+export type GestorParcial = GestorAtual & { totpAtivo: boolean; cadastroConcluido: boolean; duasEtapas: boolean };
 export type ServidorAtual = {
   id: string;
   nome: string;
@@ -227,7 +229,8 @@ export const gestorParcial = cache(async (): Promise<GestorParcial | null> => {
     usuario: g.usuario,
     perfil: g.perfil,
     totpAtivo: Boolean(g.totpSegredo),
-    cadastroConcluido: Boolean(g.primeiroAcessoEm)
+    cadastroConcluido: Boolean(g.primeiroAcessoEm),
+    duasEtapas: gestorUsaDuasEtapas(g)
   };
 });
 
