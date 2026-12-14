@@ -46,7 +46,7 @@ export function FormEsqueciSenha() {
             aria-describedby="usuario-dica"
           />
           <span id="usuario-dica" className={erro ? 'erro-campo' : 'dica'}>
-            {erro ?? 'O código chega no seu e-mail institucional.'}
+            {erro ?? 'O código chega no e-mail da sua conta.'}
           </span>
         </div>
         <BotaoEnviar className="botao botao-primario botao-largo botao-alto" rotuloCarregando="Enviando…">

@@ -133,7 +133,7 @@ export function emailCodigo(opcoes: {
         ? 'Se você não pediu este código, ignore este e-mail: sua conta continua sem acesso até que você mesmo(a) a ative.'
         : 'Se você não pediu uma nova senha, ignore este e-mail: sua senha atual continua valendo.'
     );
-  const texto = `Olá, ${nome}.\n\n${primeiro ? `Seu código para ativar seu acesso ${local === 'do portal do servidor' ? 'ao portal do servidor' : 'à gestão de formações'} é:` : 'Seu código para criar uma nova senha no portal do servidor é:'}\n\n    ${fmt}\n\nEle vale por ${minutos} minutos e só pode ser usado uma vez. Ninguém do Programa Formar vai pedir este código.\n\n${primeiro ? 'Se você não pediu, ignore esta mensagem.' : 'Se você não pediu, ignore esta mensagem: sua senha atual continua valendo.'}`;
+  const texto = `Olá, ${nome}.\n\n${primeiro ? `Seu código para ativar seu acesso ${local === 'do portal do servidor' ? 'ao portal do servidor' : 'à gestão de formações'} é:` : `Seu código para criar uma nova senha ${local === 'do portal do servidor' ? 'no portal do servidor' : 'na gestão de formações'} é:`}\n\n    ${fmt}\n\nEle vale por ${minutos} minutos e só pode ser usado uma vez. Ninguém do Programa Formar vai pedir este código.\n\n${primeiro ? 'Se você não pediu, ignore esta mensagem.' : 'Se você não pediu, ignore esta mensagem: sua senha atual continua valendo.'}`;
   return {
     assunto: `Programa Formar: ${fmt} é seu código${primeiro ? ' de primeiro acesso' : ' para nova senha'}`,
     texto,
@@ -149,7 +149,7 @@ export function emailSenhaAlterada(opcoes: { nome: string; quando: Date; siteUrl
     dateStyle: 'long',
     timeStyle: 'short'
   });
-  const recuperar = new URL(area === 'portal' ? '/esqueci-senha' : '/entrar', siteUrl).toString();
+  const recuperar = new URL('/esqueci-senha', siteUrl).toString();
   const corpo =
     paragrafo(`Olá, ${esc(nome)}.`) +
     paragrafo(
@@ -157,10 +157,10 @@ export function emailSenhaAlterada(opcoes: { nome: string; quando: Date; siteUrl
     ) +
     paragrafo('Se foi você, não precisa fazer nada.') +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px"><tr><td style="padding:14px 16px;border:1px solid ${COR.alertaBorda};border-radius:10px;background:${COR.alertaFundo};font-family:${FONTE};font-size:14px;line-height:1.55;color:${COR.texto}">
-      <strong>Não foi você?</strong> ${area === 'portal' ? 'Crie uma nova senha agora e escreva' : 'Escreva imediatamente'} para <a href="mailto:${INSTITUCIONAL.emailAtendimento}" style="color:${COR.texto}">${INSTITUCIONAL.emailAtendimento}</a>.
+      <strong>Não foi você?</strong> Crie uma nova senha agora e escreva para <a href="mailto:${INSTITUCIONAL.emailAtendimento}" style="color:${COR.texto}">${INSTITUCIONAL.emailAtendimento}</a>.
     </td></tr></table>` +
-    (area === 'portal' ? botao('Criar nova senha', recuperar) : '');
-  const texto = `Olá, ${nome}.\n\nA senha da sua conta ${area === 'portal' ? 'no portal do servidor' : 'na gestão de formações'} foi alterada em ${dataHora} (horário de Brasília). As sessões abertas em outros aparelhos foram encerradas.\n\nSe foi você, não precisa fazer nada.\n\nNão foi você? ${area === 'portal' ? `Crie uma nova senha em ${recuperar} e escreva` : 'Escreva imediatamente'} para ${INSTITUCIONAL.emailAtendimento}.`;
+    botao('Criar nova senha', recuperar);
+  const texto = `Olá, ${nome}.\n\nA senha da sua conta ${area === 'portal' ? 'no portal do servidor' : 'na gestão de formações'} foi alterada em ${dataHora} (horário de Brasília). As sessões abertas em outros aparelhos foram encerradas.\n\nSe foi você, não precisa fazer nada.\n\nNão foi você? Crie uma nova senha em ${recuperar} e escreva para ${INSTITUCIONAL.emailAtendimento}.`;
   return {
     assunto: 'Programa Formar: sua senha foi alterada',
     texto,

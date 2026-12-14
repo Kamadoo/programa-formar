@@ -165,8 +165,9 @@ export const tokenGestor = pgTable('token_gestor', {
   gestorId: uuid('gestor_id')
     .notNull()
     .references(() => gestor.id, { onDelete: 'cascade' }),
-  // 'link' = link de senha (administrador criado pelo terminal); 'codigo' = código de 6 dígitos do primeiro acesso.
-  tipo: text('tipo').$type<'link' | 'codigo'>().notNull().default('link'),
+  // 'link' = link de senha (administrador criado pelo terminal); 'codigo' = código de 6 dígitos do primeiro acesso;
+  // 'senha' = código de 6 dígitos para criar uma nova senha (Esqueci minha senha).
+  tipo: text('tipo').$type<'link' | 'codigo' | 'senha'>().notNull().default('link'),
   criadoEm: criadoEm(),
   expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
   usadoEm: timestamp('usado_em', { withTimezone: true })

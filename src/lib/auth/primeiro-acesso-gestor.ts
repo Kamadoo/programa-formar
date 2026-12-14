@@ -112,6 +112,69 @@ export async function iniciarPrimeiroAcessoGestor(gestorId: string): Promise<nev
   redirect(g && gestorUsaDuasEtapas(g) ? '/gestao/primeiro-acesso/autenticador' : '/gestao/primeiro-acesso/senha');
 }
 
+/* ---------------- Esqueci minha senha (contas da gestão) ---------------- */
+
+const hashCodigoSenha = (gestorId: string, codigo: string) => sha256(`gestor-senha:${gestorId}:${codigo}`);
+
+/** Conta ativa da gestão, já com o primeiro acesso concluído, com esse usuário. */
+export async function gestorAtivoPorUsuario(usuario: string) {
+  const d = await db();
+  const [g] = await d
+    .select()
+    .from(s.gestor)
+    .where(and(eq(s.gestor.usuario, usuario), eq(s.gestor.ativo, true)))
+    .limit(1);
+  return g && g.primeiroAcessoEm && !g.testeAte ? g : null;
+}
+
+/** Código de 6 dígitos (10 min) para criar uma nova senha; invalida os anteriores. */
+export async function enviarCodigoSenhaGestor(g: { id: string; nome: string; email: string }) {
+  const codigo = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const d = await db();
+  await d.transaction(async tx => {
+    await tx
+      .update(s.tokenGestor)
+      .set({ usadoEm: new Date() })
+      .where(and(eq(s.tokenGestor.gestorId, g.id), eq(s.tokenGestor.tipo, 'senha'), isNull(s.tokenGestor.usadoEm)));
+    await tx.insert(s.tokenGestor).values({
+      tokenHash: hashCodigoSenha(g.id, codigo),
+      gestorId: g.id,
+      tipo: 'senha',
+      expiraEm: new Date(Date.now() + CODIGO_MIN * 60_000)
+    });
+    await enfileirarCodigo(g.email, g.nome, codigo, 'redefinir_senha', CODIGO_MIN, tx, 'gestao');
+    await auditar(
+      {
+        atorTipo: 'gestor',
+        atorId: g.id,
+        acao: 'solicitar_codigo',
+        entidade: 'gestor',
+        entidadeId: g.id,
+        detalhes: { finalidade: 'redefinir_senha' }
+      },
+      tx
+    );
+  });
+}
+
+export async function consumirCodigoSenhaGestor(gestorId: string, codigo: string): Promise<boolean> {
+  if (codigo.length !== 6) return false;
+  const d = await db();
+  const usados = await d
+    .update(s.tokenGestor)
+    .set({ usadoEm: new Date() })
+    .where(
+      and(
+        eq(s.tokenGestor.tokenHash, hashCodigoSenha(gestorId, codigo)),
+        eq(s.tokenGestor.tipo, 'senha'),
+        isNull(s.tokenGestor.usadoEm),
+        gt(s.tokenGestor.expiraEm, new Date())
+      )
+    )
+    .returning({ h: s.tokenGestor.tokenHash });
+  return usados.length > 0;
+}
+
 /* -------- mesma pessoa nas duas áreas (aviso na tela final do primeiro acesso) -------- */
 
 /** O servidor também tem conta da gestão, com o mesmo CPF, ainda sem o primeiro acesso? */
