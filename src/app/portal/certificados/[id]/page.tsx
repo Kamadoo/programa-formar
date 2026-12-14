@@ -53,7 +53,7 @@ export default async function Certificado({ params, searchParams }: PageProps<'/
             <div>
               <dt>Carga cumprida</dt>
               <dd>
-                {r.c.cargaCumpridaH}h de {det.cargaTotal}h
+                {r.c.cargaCumpridaH}h de {det.cargaCertificado}h
               </dd>
             </div>
             <div>

@@ -174,6 +174,8 @@ export async function obterFormacao(id: string) {
 
   const n = encontros.length;
   const cargaTotal = f.cargaPresencialH + f.cargaEstudoH;
+  // Carga do certificado: só a presencial (carga por encontro = presencial ÷ nº de encontros).
+  const cargaCertificado = f.cargaPresencialH;
   const realizados = new Set(encontros.filter(e => e.realizado).map(e => e.id));
 
   const participantes: LinhaParticipante[] = parts.map(({ p, sv }) => {
@@ -197,7 +199,7 @@ export async function obterFormacao(id: string) {
       presencas: mapa,
       totalPresencas: total,
       freqPct: frequenciaPct(total, n),
-      cargaCumprida: cargaCumprida(cargaTotal, total, n),
+      cargaCumprida: cargaCumprida(cargaCertificado, total, n),
       certificado: c
         ? { id: c.id, codigo: c.codigoValidacao, dataEmissao: c.dataEmissao, agenda: c.agenda ?? null }
         : null,
@@ -213,6 +215,7 @@ export async function obterFormacao(id: string) {
     turmas: turmas.map(t => ({ ...t, vinculados: participantes.filter(p => p.turma?.id === t.id).length })),
     participantes,
     cargaTotal,
+    cargaCertificado,
     totalEncontros: n,
     realizados: realizados.size,
     periodo: periodo(encontros.map(e => e.data)),
@@ -862,7 +865,8 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
   }
   const encerrada = st === 'encerrada';
   const freqMin = Number(f.freqMinima);
-  const total = f.cargaPresencialH + f.cargaEstudoH;
+  // Só a carga presencial entra no certificado (presenças × presencial ÷ nº de encontros).
+  const total = f.cargaPresencialH;
   const ultimaData = encs.length ? encs[encs.length - 1].data : hojeISO();
   const turmas = await turmasDa(tx, formacaoId);
 
@@ -1076,7 +1080,7 @@ export async function validarCodigoPublico(codigo: string) {
       nome: s.servidor.nomeCompleto,
       formacao: s.formacao.titulo,
       formacaoId: s.formacao.id,
-      cargaTotal: sql<number>`(${s.formacao.cargaPresencialH} + ${s.formacao.cargaEstudoH})::int`
+      cargaTotal: s.formacao.cargaPresencialH
     })
     .from(s.certificado)
     .innerJoin(s.participacao, eq(s.participacao.id, s.certificado.participacaoId))
