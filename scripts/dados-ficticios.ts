@@ -105,7 +105,7 @@ export const FORMACOES: F[] = [
   {
     titulo: 'Curso Serra Clara e o Futuro da Educação',
     curto: 'FuturoEducacao',
-    prefixo: 'PSCFUT',
+    prefixo: 'FUTURO',
     eixo: 'Programa Formar · SEMED',
     formador: 'Equipe SEMED',
     local: 'Centro de Formação SEMED',
