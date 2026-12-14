@@ -26,8 +26,8 @@ export function dadosCertificado(det: DetalheFormacao, p?: LinhaParticipante | n
   return {
     nome: p?.nome ?? 'Nome Completo do Servidor',
     formacao: f.titulo,
-    cargaTotal: det.cargaTotal,
-    cargaCumprida: p ? p.cargaCumprida : det.cargaTotal,
+    cargaTotal: det.cargaCertificado,
+    cargaCumprida: p ? p.cargaCumprida : det.cargaCertificado,
     cargaPresencial: f.cargaPresencialH,
     cargaEstudo: f.cargaEstudoH,
     presencialCumprida: cargaCumprida(f.cargaPresencialH, presencas, n),

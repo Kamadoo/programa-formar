@@ -164,7 +164,11 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoPor: string): Promis
       const t = r.totais;
       const quadros: [string, string, string][] = [
         ['Cursos realizados', String(t.encerradas), `${t.formacoes} formação(ões) no filtro`],
-        ['Horas de formação executadas', `${t.horasExecutadas}h`, 'Proporcional aos encontros realizados'],
+        [
+          'Horas de formação executadas',
+          `${t.horasExecutadas}h`,
+          'Carga presencial, proporcional aos encontros realizados'
+        ],
         ['Servidores participantes', String(t.servidores), `${t.participacoes} participação(ões)`],
         ['Certificados emitidos', String(t.certificados), `${t.horasCertificadas}h certificadas`]
       ];

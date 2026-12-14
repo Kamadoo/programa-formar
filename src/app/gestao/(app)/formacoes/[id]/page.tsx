@@ -96,8 +96,12 @@ export default async function DadosFormacao({ params, searchParams }: PageProps<
             {[
               ['{nome_completo}', 'Base de servidores', exemplo.nome],
               ['{formacao}', 'Nome da formação', f.titulo],
-              ['{carga_total}', 'Presencial + estudo', `${d.cargaTotal}h`],
-              ['{carga_cumprida}', 'Presença × carga', `${exemplo.cargaCumprida}h`],
+              ['{carga_total}', 'Carga presencial executada (verso)', `${exemplo.cargaCumprida}h`],
+              [
+                '{carga_cumprida}',
+                'Presenças × carga por encontro (presencial ÷ encontros)',
+                `${exemplo.cargaCumprida}h`
+              ],
               ['{periodo}', 'Encontros', d.periodo],
               ['{datas_dos_encontros}', 'Encontros (frente)', datasDosEncontros(datas) || '—'],
               [

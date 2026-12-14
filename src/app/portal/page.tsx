@@ -104,7 +104,7 @@ export default async function MeusCursos({ searchParams }: PageProps<'/portal'>)
                         {rotuloTurma(t.nome, det.turmas.length)} · {horarioTexto(t.horaInicio, t.horaFim)}
                       </p>
                       <p className="pequeno texto-3">
-                        {det.formacao.formador} · {det.cargaTotal}h · {det.periodo}
+                        {det.formacao.formador} · {det.cargaCertificado}h · {det.periodo}
                       </p>
                     </div>
                     <div className={css.freq}>

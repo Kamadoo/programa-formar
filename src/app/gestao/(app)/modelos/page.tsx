@@ -32,7 +32,7 @@ export default async function Modelos() {
           nome: 'Nome Completo do Servidor',
           formacao: 'Nome da formação como sai no certificado',
           cargaTotal: 60,
-          cargaCumprida: 54,
+          cargaCumprida: 36,
           cargaPresencial: 40,
           cargaEstudo: 20,
           presencialCumprida: 36,

@@ -38,7 +38,7 @@ export default async function MeusCertificados() {
                     {rotuloTurma(eu.turma.nome, det.turmas.length)} · {dados.horario}
                   </p>
                   <p className="pequeno texto-3">
-                    {eu.cargaCumprida}h de {det.cargaTotal}h · emitido em {dataBR(c.dataEmissao)}
+                    {eu.cargaCumprida}h de {det.cargaCertificado}h · emitido em {dataBR(c.dataEmissao)}
                   </p>
                   <p className="mono pequeno texto-2">{c.codigo}</p>
                   <div className={css.acoes}>
