@@ -533,6 +533,13 @@ fieldset.campo > legend {
     border-color 0.15s,
     box-shadow 0.15s;
 }
+.entrada-pequena {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13.5px;
+  border-radius: 8px;
+}
 .entrada::placeholder {
   color: var(--texto-3);
   opacity: 0.85;
@@ -961,6 +968,21 @@ ol.conteudo-gerado {
     grid-template-columns: 1fr;
   }
 }
+.form-turma {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 130px auto;
+  gap: 12px;
+  align-items: end;
+}
+@media (max-width: 640px) {
+  .form-turma {
+    grid-template-columns: 1fr 1fr;
+  }
+  .form-turma > .campo:first-of-type,
+  .form-turma > .botao {
+    grid-column: 1 / -1;
+  }
+}
 .lista-vars {
   margin: 0;
   padding: 6px 0;
@@ -1017,6 +1039,9 @@ ol.conteudo-gerado {
 }
 .resultados .email {
   overflow-wrap: anywhere;
+}
+.acoes-vincular {
+  justify-content: flex-end;
 }
 @media (max-width: 860px) {
   .resultados > li {
@@ -1212,6 +1237,9 @@ textarea.entrada.texto-livre {
   color: var(--bg);
 }
 
+.bloco {
+  display: block;
+}
 .pt14 {
   padding-top: 14px;
 }

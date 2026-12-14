@@ -135,9 +135,12 @@ export function Encontros({
   formacaoId,
   encontros,
   cargaPresencialH,
+  horarios,
   admin = false
 }: {
   formacaoId: string;
+  /** Horário de cada turma, já formatado ("Manhã 07:00–11:00 · Tarde 13:00–16:00"). */
+  horarios: string;
   encontros: Encontro[];
   cargaPresencialH: number;
   admin?: boolean;
@@ -174,6 +177,7 @@ export function Encontros({
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Data</th>
+                <th scope="col">Horário</th>
                 <th scope="col">Módulo</th>
                 <th scope="col">Tópico</th>
                 <th scope="col" className="direita">
@@ -190,6 +194,7 @@ export function Encontros({
                 <tr key={e.id}>
                   <td className="num texto-3">E{e.ordem}</td>
                   <td className="num">{dataBR(e.data)}</td>
+                  <td className="num pequeno sem-quebra">{horarios}</td>
                   <td>{e.modulo}</td>
                   <td>{e.topico || <span className="texto-3">—</span>}</td>
                   <td className="num direita" title={e.cargaH == null ? 'Dividida igualmente' : undefined}>

@@ -32,7 +32,12 @@ export async function pdfDoCertificado(certificadoId: string) {
   if (!det || !p) return null;
   const dados = dadosCertificado(det, {
     ...p,
-    certificado: { id: c.cert.id, codigo: c.cert.codigoValidacao, dataEmissao: c.cert.dataEmissao }
+    certificado: {
+      id: c.cert.id,
+      codigo: c.cert.codigoValidacao,
+      dataEmissao: c.cert.dataEmissao,
+      agenda: c.cert.agenda ?? null
+    }
   });
   // Os valores emitidos (carga e frequência) são os do certificado, não os atuais.
   dados.cargaCumprida = c.cert.cargaCumpridaH;

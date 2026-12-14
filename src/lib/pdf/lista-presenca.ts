@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { popGraphicsState, pushGraphicsState, setCharacterSpacing, type PDFFont, type PDFPage } from 'pdf-lib';
 import { cor, novoDocumento, quebrar } from './base';
-import { dataCurta } from '@/lib/dominio/regras';
+import { dataCurta, horarioTexto, rotuloTurma } from '@/lib/dominio/regras';
 import type { DetalheFormacao } from '@/lib/dominio/servico';
 
 // A4 paisagem, no modelo enviado pela SEMED (Lista_presenca_*.pdf).
@@ -71,14 +71,16 @@ function celula(page: PDFPage, x: number, topo: number, w: number, h: number, fu
   });
 }
 
-/** Lista de presença para impressão e assinatura: uma coluna por encontro e a assinatura no fim da linha. */
-export async function gerarListaPresenca(det: DetalheFormacao): Promise<Uint8Array> {
+/**
+ * Lista de presença para impressão e assinatura: uma coluna por encontro e a assinatura no fim da linha.
+ * Uma lista por turma (cada turma começa numa página nova, com o horário no cabeçalho). `turmaId` limita a uma turma.
+ */
+export async function gerarListaPresenca(det: DetalheFormacao, turmaId?: string | null): Promise<Uint8Array> {
   const { doc, fontes: f, logo } = await novoDocumento(`Lista de presença — ${det.formacao.titulo}`);
   logoFormar ??= readFile(path.join(process.cwd(), 'assets', 'marca', 'programa-formar-logo-horizontal.png'));
   const marca = await doc.embedPng(await logoFormar);
 
   const encs = det.encontros;
-  const linhas = det.participantes;
   const colNome = 118.5;
   const colMat = 46.4;
   const colAssin = 124.3;
@@ -89,10 +91,20 @@ export async function gerarListaPresenca(det: DetalheFormacao): Promise<Uint8Arr
   const altLinha = 31.6;
   const limite = 540;
   const porPagina = Math.max(1, Math.floor((limite - topoTabela - altCab) / altLinha));
-  const total = Math.max(1, Math.ceil(linhas.length / porPagina));
   const fm = det.formacao;
+  const turmas = det.turmas.filter(t => !turmaId || t.id === turmaId);
+  // Com várias turmas, só as que têm gente; com uma, sempre (lista em branco para a primeira chamada).
+  const grupos = turmas
+    .map(t => ({ t, linhas: det.participantes.filter(p => p.turma?.id === t.id) }))
+    .filter((g, _, todos) => todos.length === 1 || g.linhas.length);
+  if (!grupos.length) grupos.push({ t: turmas[0] ?? det.turmas[0], linhas: [] });
+  const paginas = grupos.flatMap(g => {
+    const n = Math.max(1, Math.ceil(g.linhas.length / porPagina));
+    return Array.from({ length: n }, (_, i) => ({ ...g, pg: i, totalGrupo: n }));
+  });
 
-  for (let pg = 0; pg < total; pg++) {
+  for (const [indice, { t, linhas, pg, totalGrupo }] of paginas.entries()) {
+    const total = paginas.length;
     const page = doc.addPage([L, A]);
     faixa(page);
 
@@ -120,10 +132,14 @@ export async function gerarListaPresenca(det: DetalheFormacao): Promise<Uint8Arr
     espacado(page, 'LISTA DE PRESENÇA', { x: M, y: A - 88, size: 5.8, font: f.bold, color: AZUL, espaco: 0.9 });
     const titulo = quebrar(fm.titulo, f.bold, 11.6, DIR - M)[0];
     page.drawText(titulo, { x: M, y: A - 104, size: 11.6, font: f.bold, color: ESCURO });
-    page.drawText(`Formador(a): ${fm.formador} · ${det.periodo} · ${fm.local}`, {
+    const turmaTxt = t ? ` · ${rotuloTurma(t.nome, det.turmas.length)}, ${horarioTexto(t.horaInicio, t.horaFim)}` : '';
+    const linhaInfo = `Formador(a): ${fm.formador} · ${det.periodo}${turmaTxt} · ${fm.local}`;
+    let tamInfo = 7;
+    while (f.regular.widthOfTextAtSize(linhaInfo, tamInfo) > DIR - M && tamInfo > 5) tamInfo -= 0.25;
+    page.drawText(linhaInfo, {
       x: M,
       y: A - 116,
-      size: 7,
+      size: tamInfo,
       font: f.regular,
       color: CINZA
     });
@@ -196,7 +212,7 @@ export async function gerarListaPresenca(det: DetalheFormacao): Promise<Uint8Arr
 
     // Rodapé: instrução e assinatura do(a) formador(a).
     page.drawText(
-      `Página ${pg + 1} de ${total} · Rubrique no quadro do encontro correspondente e assine no campo ao final da linha.`,
+      `Página ${indice + 1} de ${total}${grupos.length > 1 && t ? ` · ${t.nome}: ${pg + 1} de ${totalGrupo}` : ''} · Rubrique no quadro do encontro correspondente e assine no campo ao final da linha.`,
       {
         x: M,
         y: A - 567,

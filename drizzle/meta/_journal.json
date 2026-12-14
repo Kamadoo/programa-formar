@@ -127,6 +127,13 @@
       "when": 1795829014113,
       "tag": "0017_cpf_opcional",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797273923992,
+      "tag": "0018_turmas",
+      "breakpoints": true
     }
   ]
 }

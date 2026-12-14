@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { falha, sucesso, type Resultado } from '@/lib/acao';
 import { exigirAdmin, exigirGestor } from '@/lib/auth/sessao';
 import { hashCpf } from '@/lib/cripto';
-import { dataBR, prefixoCodigo, somenteDigitos } from '@/lib/dominio/regras';
+import { dataBR, horarioTexto, horaValida, prefixoCodigo, rotuloTurma, somenteDigitos } from '@/lib/dominio/regras';
 import {
   adicionarEncontro,
+  adicionarTurma,
   atualizarFormacao,
   buscarServidores,
   criarFormacao,
@@ -17,10 +18,13 @@ import {
   desfazerUltimoLancamento,
   desvincularServidor,
   editarEncontro,
+  editarTurma,
   excluirFormacao,
   ErroNegocio,
   lancarProximoEncontro,
   removerEncontro,
+  removerTurma,
+  trocarTurma,
   vincularServidor
 } from '@/lib/dominio/servico';
 
@@ -166,15 +170,83 @@ export async function pesquisarServidores(formacaoId: string, q: string): Promis
   return buscarServidores(termo, formacaoId, dig.length === 11 ? hashCpf(dig) : null);
 }
 
+/** "à turma da manhã (07:00 às 11:00)". */
+function aTurma(t: { nome: string; horaInicio: string; horaFim: string }, total: number) {
+  const r = rotuloTurma(t.nome, total);
+  return `à ${r.charAt(0).toLowerCase()}${r.slice(1)} (${horarioTexto(t.horaInicio, t.horaFim)})`;
+}
+
 export async function vincular(_: Resultado, form: FormData): Promise<Resultado> {
   const g = await exigirGestor();
   const f = uuid.safeParse(form.get('formacaoId'));
   const sv = uuid.safeParse(form.get('servidorId'));
-  if (!f.success || !sv.success) return falha('Dados inválidos.');
+  const tId = form.get('turmaId');
+  const t = tId ? uuid.safeParse(tId) : null;
+  if (!f.success || !sv.success || (t && !t.success)) return falha('Dados inválidos.');
   return tratar(async () => {
-    const nome = await vincularServidor(f.data, sv.data, g.id);
+    const r = await vincularServidor(f.data, sv.data, t?.data ?? null, g.id);
     revalidarFormacao(f.data);
-    return sucesso(`${nome} vinculado(a). O acesso ao portal foi liberado e o aviso foi para o e-mail institucional.`);
+    return sucesso(
+      `${r.nome} vinculado(a) ${aTurma(r.turma, r.totalTurmas)}. O acesso ao portal foi liberado e o aviso foi para o e-mail institucional.`
+    );
+  });
+}
+
+export async function mudarTurma(_: Resultado, form: FormData): Promise<Resultado> {
+  const g = await exigirGestor();
+  const ids = z.object({ formacaoId: uuid, participacaoId: uuid, turmaId: uuid }).safeParse(Object.fromEntries(form));
+  if (!ids.success) return falha('Dados inválidos.');
+  return tratar(async () => {
+    const r = await trocarTurma(ids.data.formacaoId, ids.data.participacaoId, ids.data.turmaId, g.id);
+    revalidarFormacao(ids.data.formacaoId);
+    if (!r.mudou) return sucesso(`${r.nome} já está nessa turma.`);
+    return sucesso(`${r.nome} agora está ${aTurma(r.turma, r.totalTurmas).replace(/^à /, 'na ')}.`);
+  });
+}
+
+/* ---------- Turmas e horários ---------- */
+
+const esquemaTurma = z
+  .object({
+    formacaoId: uuid,
+    nome: texto(40, 'o nome da turma'),
+    horaInicio: z.string().refine(horaValida, 'Informe a hora de início (ex.: 07:00).'),
+    horaFim: z.string().refine(horaValida, 'Informe a hora de término (ex.: 11:00).')
+  })
+  .refine(t => t.horaInicio < t.horaFim, { message: 'O término precisa ser depois do início.', path: ['horaFim'] });
+
+export async function salvarTurma(_: Resultado, form: FormData): Promise<Resultado> {
+  const g = await exigirGestor();
+  const p = esquemaTurma.safeParse(Object.fromEntries(form));
+  if (!p.success) {
+    const erros: Record<string, string> = {};
+    for (const i of p.error.issues) erros[String(i.path[0])] ??= i.message;
+    return falha(Object.values(erros)[0] ?? 'Confira os campos da turma.', erros);
+  }
+  const turmaId = form.get('turmaId');
+  const { formacaoId, ...dados } = p.data;
+  return tratar(async () => {
+    if (turmaId) {
+      const id = uuid.safeParse(turmaId);
+      if (!id.success) return falha('Turma inválida.');
+      await editarTurma(formacaoId, id.data, dados, g.id);
+      revalidarFormacao(formacaoId);
+      return sucesso(`Turma “${dados.nome}” atualizada.`);
+    }
+    await adicionarTurma(formacaoId, dados, g.id);
+    revalidarFormacao(formacaoId);
+    return sucesso(`Turma “${dados.nome}” adicionada (${horarioTexto(dados.horaInicio, dados.horaFim)}).`);
+  });
+}
+
+export async function apagarTurma(_: Resultado, form: FormData): Promise<Resultado> {
+  const g = await exigirGestor();
+  const ids = z.object({ formacaoId: uuid, turmaId: uuid }).safeParse(Object.fromEntries(form));
+  if (!ids.success) return falha('Dados inválidos.');
+  return tratar(async () => {
+    const nome = await removerTurma(ids.data.formacaoId, ids.data.turmaId, g.id);
+    revalidarFormacao(ids.data.formacaoId);
+    return sucesso(`Turma “${nome}” removida.`);
   });
 }
 

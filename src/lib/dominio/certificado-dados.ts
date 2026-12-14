@@ -2,7 +2,7 @@ import 'server-only';
 import type { DadosCertificado } from '@/components/certificado/CertificadoPreview';
 import { env } from '@/lib/env';
 import { hojeISO } from './datas';
-import { cargaCumprida, conteudoDosEncontros, dataBR, dataExtenso, parseConteudo } from './regras';
+import { cargaCumprida, conteudoDosEncontros, dataBR, dataExtenso, horarioTexto, parseConteudo } from './regras';
 import type { DetalheFormacao, LinhaParticipante } from './servico';
 
 const ASSINATURAS_PADRAO = [
@@ -16,6 +16,13 @@ export function dadosCertificado(det: DetalheFormacao, p?: LinhaParticipante | n
   const n = det.totalEncontros;
   const presencas = p ? p.totalPresencas : n;
   const dataIso = p?.certificado?.dataEmissao ?? det.encontros.at(-1)?.data ?? hojeISO();
+  // Datas e horário: os gravados na emissão; sem eles (certificado antigo ou prévia), os atuais da formação.
+  const turma = p?.turma ?? det.turmas[0];
+  const agenda = p?.certificado?.agenda ?? {
+    datas: det.encontros.map(e => e.data),
+    horaInicio: turma?.horaInicio ?? '',
+    horaFim: turma?.horaFim ?? ''
+  };
   return {
     nome: p?.nome ?? 'Nome Completo do Servidor',
     formacao: f.titulo,
@@ -30,6 +37,8 @@ export function dadosCertificado(det: DetalheFormacao, p?: LinhaParticipante | n
     dataEmissaoBR: dataBR(dataIso),
     assinaturas: det.modelo?.assinaturas ?? ASSINATURAS_PADRAO,
     modulos: modulosDaFormacao(det),
+    datasEncontros: agenda.datas,
+    horario: agenda.horaInicio && agenda.horaFim ? horarioTexto(agenda.horaInicio, agenda.horaFim) : '',
     codigo: p?.certificado?.codigo ?? `PNL-${dataIso.slice(0, 4)}-${f.prefixoCodigo}-0000-XXXXX`,
     urlValidacao: new URL('/validar', env().SITE_URL).host + '/validar'
   };

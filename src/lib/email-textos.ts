@@ -53,7 +53,7 @@ export function textoEmailAlterado(o: { nome: string; mascaraNovo: string }): Te
  * já ativa, ainda sem primeiro acesso, ou sem CPF cadastrado (acesso só depois do cadastro).
  */
 export function textoVinculo(
-  o: { nome: string; titulo: string; situacao: 'ativo' | 'primeiro_acesso' | 'sem_cpf' },
+  o: { nome: string; titulo: string; situacao: 'ativo' | 'primeiro_acesso' | 'sem_cpf'; turma?: string },
   site: string
 ): Texto {
   const instrucao =
@@ -64,20 +64,28 @@ export function textoVinculo(
         : `Como é seu primeiro acesso, ative sua conta em ${url(site, '/primeiro-acesso')} — você vai precisar do seu CPF e deste e-mail.`;
   return {
     assunto: 'Programa Formar: você foi vinculado(a) a uma formação',
-    texto: `Olá, ${primeiroNome(o.nome)}.\n\nVocê foi vinculado(a) à formação "${o.titulo}".\nNo portal do servidor você acompanha sua frequência e, ao final, baixa o certificado.\n\n${instrucao}`
+    texto: `Olá, ${primeiroNome(o.nome)}.\n\nVocê foi vinculado(a) à formação "${o.titulo}".${o.turma ? `\nSua turma: ${o.turma}.` : ''}\nNo portal do servidor você acompanha sua frequência e, ao final, baixa o certificado.\n\n${instrucao}`
   };
 }
 
 /** Certificado emitido (ou reemitido depois de uma correção de presença). */
 export function textoCertificado(
-  o: { nome: string; titulo: string; horas: number | string; codigo: string; reemitido: boolean },
+  o: {
+    nome: string;
+    titulo: string;
+    horas: number | string;
+    codigo: string;
+    reemitido: boolean;
+    /** Por que foi reemitido (padrão: correção de presença). */
+    motivo?: 'presenca' | 'turma';
+  },
   site: string
 ): Texto {
   return {
     assunto: o.reemitido
       ? 'Programa Formar: certificado atualizado'
       : 'Programa Formar: seu certificado está disponível',
-    texto: `Olá, ${primeiroNome(o.nome)}.\n\n${o.reemitido ? 'Seu certificado foi reemitido após uma correção de presença' : 'Seu certificado já está disponível'}: "${o.titulo}" (${o.horas}h).\nBaixe no portal do servidor: ${url(site, '/portal/certificados')}\n\nCódigo de validação: ${o.codigo}`
+    texto: `Olá, ${primeiroNome(o.nome)}.\n\n${o.reemitido ? `Seu certificado foi reemitido após ${o.motivo === 'turma' ? 'a troca da sua turma (horário)' : 'uma correção de presença'}` : 'Seu certificado já está disponível'}: "${o.titulo}" (${o.horas}h).\nBaixe no portal do servidor: ${url(site, '/portal/certificados')}\n\nCódigo de validação: ${o.codigo}`
   };
 }
 

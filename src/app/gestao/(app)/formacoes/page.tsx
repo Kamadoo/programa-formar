@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarDays, ClipboardList, Plus, UserPlus } from 'lucide-react';
+import { CalendarDays, ClipboardList, Clock, Plus, UserPlus } from 'lucide-react';
 import { ChipFormacao } from '@/components/Status';
 import { listarFormacoes } from '@/lib/dominio/servico';
+import { horarioTexto } from '@/lib/dominio/regras';
 import css from './formacoes.module.css';
 
 export const metadata: Metadata = { title: 'Formações' };
@@ -39,6 +40,17 @@ export default async function Formacoes({ searchParams }: PageProps<'/gestao/for
               </h2>
               <p className="pequeno texto-3">
                 {f.formador} · <CalendarDays size={13} aria-hidden="true" className={css.iconeInline} /> {f.periodo}
+              </p>
+              <p className="pequeno texto-3">
+                <Clock size={13} aria-hidden="true" className={css.iconeInline} />{' '}
+                {f.turmas.length > 1
+                  ? `${f.turmas.length} turmas (${f.turmas
+                      .map(t => t.nome.toLowerCase())
+                      .join(', ')
+                      .replace(/, ([^,]*)$/, ' e $1')})`
+                  : f.turmas[0]
+                    ? horarioTexto(f.turmas[0].horaInicio, f.turmas[0].horaFim)
+                    : ''}
               </p>
               <dl className={css.numeros}>
                 <div>

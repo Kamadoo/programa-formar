@@ -4,6 +4,8 @@ import { desvincular } from '@/lib/acoes/gestao';
 import { BotaoEnviar, FormAcao } from '@/components/FormAcao';
 import { carregarFormacao } from '../dados';
 import { BuscaServidores } from './BuscaServidores';
+import { TrocarTurma } from './TrocarTurma';
+import { horarioTexto } from '@/lib/dominio/regras';
 
 export const metadata: Metadata = { title: 'Participantes' };
 
@@ -11,10 +13,11 @@ export default async function Participantes({ params }: PageProps<'/gestao/forma
   const { id } = await params;
   const d = await carregarFormacao(id);
   const encerrada = d.formacao.status === 'encerrada';
+  const varias = d.turmas.length > 1;
 
   return (
     <div className="pilha g22">
-      <BuscaServidores formacaoId={id} encerrada={encerrada} />
+      <BuscaServidores formacaoId={id} encerrada={encerrada} turmas={d.turmas} />
       <section className="cartao" aria-labelledby="t-vinc">
         <div className="cartao-cabeca">
           <h2 id="t-vinc" className="titulo-secao">
@@ -27,7 +30,8 @@ export default async function Participantes({ params }: PageProps<'/gestao/forma
               target="_blank"
               rel="noopener"
             >
-              <FileDown size={15} aria-hidden="true" /> Lista de presença (PDF)
+              <FileDown size={15} aria-hidden="true" />{' '}
+              {varias ? 'Lista de presença por turma (PDF)' : 'Lista de presença (PDF)'}
             </a>
           ) : null}
         </div>
@@ -39,6 +43,7 @@ export default async function Participantes({ params }: PageProps<'/gestao/forma
                   <th scope="col">Nome completo</th>
                   <th scope="col">CPF</th>
                   <th scope="col">Matrícula</th>
+                  <th scope="col">Turma</th>
                   <th scope="col">E-mail institucional</th>
                   <th scope="col">Portal</th>
                   <th scope="col">
@@ -57,6 +62,24 @@ export default async function Participantes({ params }: PageProps<'/gestao/forma
                     </td>
                     <td className="num sem-quebra">{p.cpfMascara}</td>
                     <td className="num">{p.matricula ?? '—'}</td>
+                    <td>
+                      {varias ? (
+                        <TrocarTurma
+                          key={p.turma.id}
+                          formacaoId={id}
+                          participacaoId={p.participacaoId}
+                          nome={p.nome}
+                          atual={p.turma.id}
+                          turmas={d.turmas}
+                          temCertificado={Boolean(p.certificado)}
+                        />
+                      ) : (
+                        <div className="celula-nome">
+                          <strong>{p.turma.nome}</strong>
+                          <span className="num">{horarioTexto(p.turma.horaInicio, p.turma.horaFim)}</span>
+                        </div>
+                      )}
+                    </td>
                     <td className="pequeno">{p.email}</td>
                     <td>
                       <span className="chip chip-ok">Acesso liberado</span>

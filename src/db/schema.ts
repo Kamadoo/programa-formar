@@ -16,6 +16,9 @@ import {
   uuid
 } from 'drizzle-orm/pg-core';
 
+/** Datas (ISO) dos encontros e horário (HH:MM) gravados no certificado. */
+export type AgendaCertificado = { datas: string[]; horaInicio: string; horaFim: string };
+
 const criadoEm = () => timestamp('criado_em', { withTimezone: true }).notNull().defaultNow();
 
 /* ------------------------------------------------------------------ */
@@ -268,6 +271,32 @@ export const encontro = pgTable(
   t => [uniqueIndex('encontro_ordem_uq').on(t.formacaoId, t.ordem)]
 );
 
+/**
+ * Turma: os mesmos encontros da formação num horário próprio (ex.: Manhã 07:00–11:00, Tarde 13:00–16:00).
+ * Toda formação tem ao menos uma turma; o horário da turma do servidor sai nos quadros de encontros do verso.
+ */
+export const turma = pgTable(
+  'turma',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    formacaoId: uuid('formacao_id')
+      .notNull()
+      .references(() => formacao.id, { onDelete: 'cascade' }),
+    nome: text('nome').notNull(),
+    horaInicio: text('hora_inicio').notNull(), // HH:MM
+    horaFim: text('hora_fim').notNull(),
+    ordem: integer('ordem').notNull().default(1),
+    criadoEm: criadoEm()
+  },
+  t => [
+    index('turma_formacao_idx').on(t.formacaoId),
+    check(
+      'turma_horas_ck',
+      sql`${t.horaInicio} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and ${t.horaFim} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' and ${t.horaInicio} < ${t.horaFim}`
+    )
+  ]
+);
+
 export const statusParticipacao = pgEnum('status_participacao', [
   'em_andamento',
   'liberado_auto',
@@ -286,6 +315,10 @@ export const participacao = pgTable(
     servidorId: uuid('servidor_id')
       .notNull()
       .references(() => servidor.id),
+    // Turma (horário) do servidor nesta formação. Uma turma por formação.
+    turmaId: uuid('turma_id')
+      .notNull()
+      .references(() => turma.id),
     vinculadoEm: timestamp('vinculado_em', { withTimezone: true }).notNull().defaultNow(),
     vinculadoPor: uuid('vinculado_por').references(() => gestor.id),
     status: statusParticipacao('status').notNull().default('em_andamento'),
@@ -326,6 +359,9 @@ export const certificado = pgTable(
     cargaCumpridaH: integer('carga_cumprida_h').notNull(),
     frequenciaPct: integer('frequencia_pct').notNull(),
     dataEmissao: date('data_emissao').notNull(),
+    // Datas dos encontros e horário da turma usados na emissão (o PDF não muda se a turma for editada depois).
+    // Vazio nos certificados emitidos antes das turmas: usam os dados atuais da formação.
+    agenda: jsonb('agenda').$type<AgendaCertificado>(),
     emitidoEm: timestamp('emitido_em', { withTimezone: true }).notNull().defaultNow(),
     revogadoEm: timestamp('revogado_em', { withTimezone: true }),
     motivoRevogacao: text('motivo_revogacao')

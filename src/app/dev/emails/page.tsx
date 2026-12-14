@@ -119,7 +119,15 @@ export default async function Emails({ searchParams }: PageProps<'/dev/emails'>)
       ),
       simples(
         'Formação · vinculado (conta já ativa)',
-        textoVinculo({ nome: 'Maria Silva', titulo: 'Alfabetização nos anos iniciais', situacao: 'ativo' }, site)
+        textoVinculo(
+          {
+            nome: 'Maria Silva',
+            titulo: 'Alfabetização nos anos iniciais',
+            situacao: 'ativo',
+            turma: 'Turma da manhã · 07:00 às 11:00'
+          },
+          site
+        )
       ),
       simples(
         'Formação · vinculado (sem CPF cadastrado)',
