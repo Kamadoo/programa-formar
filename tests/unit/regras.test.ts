@@ -24,7 +24,14 @@ import {
   parseConteudo,
   periodo,
   proximoStatus,
-  statusFormacao
+  statusFormacao,
+  datasDosEncontros,
+  gradeEncontros,
+  horaValida,
+  horarioTexto,
+  rotuloEncontro,
+  rotuloTurma,
+  trechoDias
 } from '@/lib/dominio/regras';
 
 describe('frequência', () => {
@@ -211,5 +218,40 @@ describe('CPF ou CNPJ', () => {
   it('mascara', () => {
     expect(mascararDocumento('cpf', '52998224725')).toBe('***.982.247-**');
     expect(mascararDocumento('cnpj', '11222333000181')).toBe('**.222.333/****-**');
+  });
+});
+
+describe('turmas, dias e horários', () => {
+  it('dias dos encontros como na frente do certificado', () => {
+    expect(datasDosEncontros(['2026-07-30', '2026-08-06', '2026-08-13', '2026-08-20'])).toBe(
+      '30/07, 06/08, 13/08 e 20/08/2026'
+    );
+    expect(datasDosEncontros(['2026-08-06', '2026-07-30'])).toBe('30/07 e 06/08/2026');
+    expect(datasDosEncontros(['2026-12-10', '2027-01-05'])).toBe('10/12/2026 e 05/01/2027');
+    expect(datasDosEncontros([])).toBe('');
+    expect(trechoDias(['2026-07-30'])).toBe('no dia 30/07/2026');
+    expect(trechoDias(['2026-07-30', '2026-08-06'])).toBe('nos dias 30/07 e 06/08/2026');
+    expect(trechoDias([])).toBe('');
+  });
+  it('horário e nome da turma', () => {
+    expect(horarioTexto('07:00', '11:00')).toBe('07:00 às 11:00');
+    expect(horaValida('07:00')).toBe(true);
+    expect(horaValida('24:00')).toBe(false);
+    expect(horaValida('7:00')).toBe(false);
+    expect(rotuloTurma('Manhã', 2)).toBe('Turma da manhã');
+    expect(rotuloTurma('Tarde', 2)).toBe('Turma da tarde');
+    expect(rotuloTurma('Turma A', 2)).toBe('Turma A');
+    expect(rotuloTurma('Sábado', 3)).toBe('Turma Sábado');
+    expect(rotuloTurma('Turma única', 1)).toBe('Turma única');
+    expect(rotuloEncontro(1)).toBe('1º ENCONTRO');
+  });
+  it('quadros de encontros no verso', () => {
+    expect(gradeEncontros(4)).toEqual({ modo: 'quadros', porLinha: 4, linhas: 1 });
+    expect(gradeEncontros(2)).toEqual({ modo: 'quadros', porLinha: 4, linhas: 1 });
+    expect(gradeEncontros(5)).toEqual({ modo: 'quadros', porLinha: 5, linhas: 1 });
+    expect(gradeEncontros(8)).toEqual({ modo: 'quadros', porLinha: 4, linhas: 2 });
+    expect(gradeEncontros(10)).toEqual({ modo: 'quadros', porLinha: 5, linhas: 2 });
+    expect(gradeEncontros(7)).toEqual({ modo: 'quadros', porLinha: 4, linhas: 2 });
+    expect(gradeEncontros(11)).toEqual({ modo: 'lista', porColuna: 6 });
   });
 });

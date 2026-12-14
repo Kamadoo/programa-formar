@@ -2,7 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CircleCheck, ClipboardList } from 'lucide-react';
 import { Decisao } from '@/components/Decisao';
-import { dataCurta, FREQ_CONFERENCIA, FREQ_MINIMA_PADRAO, pctTexto } from '@/lib/dominio/regras';
+import {
+  dataCurta,
+  FREQ_CONFERENCIA,
+  FREQ_MINIMA_PADRAO,
+  horarioTexto,
+  pctTexto,
+  rotuloTurma
+} from '@/lib/dominio/regras';
 import { listarConferencia } from '@/lib/dominio/servico';
 import css from './conferencia.module.css';
 
@@ -30,7 +37,10 @@ export default async function Conferencia() {
               <li key={p.participacaoId} className={`cartao ${css.item}`}>
                 <div className={css.quem}>
                   <strong>{p.nome}</strong>
-                  <span className="pequeno texto-2">{f.formacao.titulo}</span>
+                  <span className="pequeno texto-2">
+                    {f.formacao.titulo} · {rotuloTurma(p.turma.nome, f.turmas.length)} (
+                    {horarioTexto(p.turma.horaInicio, p.turma.horaFim)})
+                  </span>
                   <span className="pequeno texto-3">Faltas: {faltas.join(', ') || '—'}</span>
                 </div>
                 <div className={css.freq}>

@@ -23,8 +23,9 @@ export default async function Modelos() {
       </div>
       <p className="aviso">
         <Info size={18} aria-hidden="true" /> Arte de demonstração (genérica). Na implantação, a arte oficial traz a
-        moldura e as assinaturas eletrônicas das autoridades. O verso é montado a partir dos encontros da formação
-        (módulo, tópico e carga horária).
+        moldura e as assinaturas eletrônicas das autoridades. A frente traz os dias dos encontros; o verso é montado a
+        partir dos encontros da formação (módulo, tópico e carga horária), com um quadro por encontro mostrando a data e
+        o horário da turma do servidor.
       </p>
       {modelos.map(m => {
         const exemplo: DadosCertificado = {
@@ -49,6 +50,8 @@ export default async function Modelos() {
             ],
             40
           ),
+          datasEncontros: ['2026-07-30', '2026-08-06', '2026-08-13', '2026-08-20'],
+          horario: '07:00 às 11:00',
           codigo: `PNL-${hoje.slice(0, 4)}-PREFIXO-0001-XXXXX`,
           urlValidacao: new URL(env().SITE_URL).host + '/validar'
         };

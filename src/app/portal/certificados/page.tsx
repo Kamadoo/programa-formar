@@ -4,7 +4,7 @@ import { Download, Eye } from 'lucide-react';
 import { CertificadoPreview } from '@/components/certificado/CertificadoPreview';
 import { exigirServidor } from '@/lib/auth/sessao';
 import { dadosCertificado } from '@/lib/dominio/certificado-dados';
-import { certificadoLiberado, dataBR } from '@/lib/dominio/regras';
+import { certificadoLiberado, dataBR, rotuloTurma } from '@/lib/dominio/regras';
 import { formacoesDoServidor } from '@/lib/dominio/servico';
 import css from './certificados.module.css';
 
@@ -26,13 +26,17 @@ export default async function MeusCertificados() {
         <ul className={`grade-cards ${css.grade}`}>
           {lista.map(({ det, eu }) => {
             const c = eu.certificado!;
+            const dados = dadosCertificado(det, eu);
             return (
               <li key={c.id} className={`cartao ${css.card}`}>
                 <Link href={`/portal/certificados/${c.id}`} className={css.miniatura} tabIndex={-1} aria-hidden="true">
-                  <CertificadoPreview dados={dadosCertificado(det, eu)} lado="frente" />
+                  <CertificadoPreview dados={dados} lado="frente" />
                 </Link>
                 <div className={css.corpo}>
                   <h2 className={css.titulo}>{det.formacao.titulo}</h2>
+                  <p className="pequeno texto-2">
+                    {rotuloTurma(eu.turma.nome, det.turmas.length)} · {dados.horario}
+                  </p>
                   <p className="pequeno texto-3">
                     {eu.cargaCumprida}h de {det.cargaTotal}h · emitido em {dataBR(c.dataEmissao)}
                   </p>

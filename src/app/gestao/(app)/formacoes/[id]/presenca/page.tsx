@@ -1,18 +1,24 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { CircleCheck, Info, Printer, Send, Undo2 } from 'lucide-react';
 import { desfazerLancamento, lancarEncontro } from '@/lib/acoes/gestao';
 import { exigirGestor } from '@/lib/auth/sessao';
 import { BotaoEnviar, FormAcao } from '@/components/FormAcao';
-import { dataCurta } from '@/lib/dominio/regras';
+import { dataCurta, horarioCurto, horarioTexto } from '@/lib/dominio/regras';
 import { hojeISO } from '@/lib/dominio/datas';
 import { carregarFormacao } from '../dados';
 import { GradePresenca } from './GradePresenca';
 
 export const metadata: Metadata = { title: 'Presença' };
 
-export default async function Presenca({ params }: PageProps<'/gestao/formacoes/[id]/presenca'>) {
+export default async function Presenca({ params, searchParams }: PageProps<'/gestao/formacoes/[id]/presenca'>) {
   const { id } = await params;
+  const { turma } = await searchParams;
   const d = await carregarFormacao(id);
+  const varias = d.turmas.length > 1;
+  // Filtro por turma (só aparece com mais de uma).
+  const filtro = varias ? d.turmas.find(t => t.id === turma) : undefined;
+  const linhas = filtro ? d.participantes.filter(p => p.turma.id === filtro.id) : d.participantes;
   const g = await exigirGestor();
   const proximo = d.encontros.find(e => !e.realizado);
   const futuro = proximo && proximo.data > hojeISO();
@@ -28,6 +34,29 @@ export default async function Presenca({ params }: PageProps<'/gestao/formacoes/
             {d.realizados} de {d.totalEncontros} encontros realizados. Clique na caixinha do encontro para marcar
             presença ou falta.
           </p>
+          {varias ? (
+            <nav className="segmentado" aria-label="Filtrar por turma">
+              <Link
+                href={`/gestao/formacoes/${id}/presenca`}
+                scroll={false}
+                replace
+                aria-current={!filtro ? 'true' : undefined}
+              >
+                Todas
+              </Link>
+              {d.turmas.map(t => (
+                <Link
+                  key={t.id}
+                  href={`?turma=${t.id}`}
+                  scroll={false}
+                  replace
+                  aria-current={filtro?.id === t.id ? 'true' : undefined}
+                >
+                  {t.nome} · {horarioCurto(t.horaInicio, t.horaFim)}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
         </div>
         <div className="linha">
           {g.perfil === 'admin' && d.realizados > 0 ? (
@@ -45,7 +74,7 @@ export default async function Presenca({ params }: PageProps<'/gestao/formacoes/
           ) : null}
           {d.participantes.length ? (
             <a
-              href={`/gestao/formacoes/${id}/lista-presenca`}
+              href={`/gestao/formacoes/${id}/lista-presenca${filtro ? `?turma=${filtro.id}` : ''}`}
               className="botao botao-pequeno"
               target="_blank"
               rel="noopener"
@@ -97,10 +126,11 @@ export default async function Presenca({ params }: PageProps<'/gestao/formacoes/
             modulo: e.modulo,
             realizado: e.realizado
           }))}
-          linhas={d.participantes.map(p => ({
+          linhas={linhas.map(p => ({
             participacaoId: p.participacaoId,
             nome: p.nome,
             matricula: p.matricula,
+            turma: `${p.turma.nome} · ${horarioTexto(p.turma.horaInicio, p.turma.horaFim)}`,
             status: p.status,
             presencas: p.presencas
           }))}

@@ -352,6 +352,77 @@ export function periodo(datasIso: string[]): string {
   return ini === fim ? dataBR(ini) : `${dataBR(ini)} a ${dataBR(fim)}`;
 }
 
+/**
+ * Dias dos encontros como saem na frente do certificado: "30/07, 06/08, 13/08 e 20/08/2026"
+ * (dd/mm separados por vírgula, "e" antes do último, ano no fim). Anos diferentes: cada data com o ano.
+ */
+export function datasDosEncontros(datasIso: string[]): string {
+  if (!datasIso.length) return '';
+  const ord = [...datasIso].sort();
+  const mesmoAno = ord.every(d => d.slice(0, 4) === ord[0].slice(0, 4));
+  const partes = ord.map((d, i) => (mesmoAno && i < ord.length - 1 ? dataCurta(d) : dataBR(d)));
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0];
+}
+
+/** Trecho da frente: "nos dias 30/07, … e 20/08/2026" (ou "no dia 30/07/2026"); vazio sem encontros. */
+export function trechoDias(datasIso: string[]): string {
+  if (!datasIso.length) return '';
+  return `${datasIso.length > 1 ? 'nos dias' : 'no dia'} ${datasDosEncontros(datasIso)}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Turmas e horários                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Horário padrão de uma turma nova (turno da manhã da SEMED). */
+export const HORARIO_PADRAO = { inicio: '07:00', fim: '11:00' } as const;
+export const NOME_TURMA_UNICA = 'Turma única';
+
+/** HH:MM válido (00:00 a 23:59). */
+export function horaValida(h: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
+}
+
+/** "07:00 às 11:00" (certificado, portal e avisos). */
+export function horarioTexto(inicio: string, fim: string): string {
+  return `${inicio} às ${fim}`;
+}
+
+/** "07:00–11:00" (tabelas e filtros). */
+export function horarioCurto(inicio: string, fim: string): string {
+  return `${inicio}–${fim}`;
+}
+
+/**
+ * Nome da turma para quem lê: com uma turma só, o próprio nome ("Turma única"); com várias, "Turma da manhã",
+ * "Turma da tarde", "Turma da noite"; nomes que já começam com "Turma" ficam como estão; os demais, "Turma <nome>".
+ */
+export function rotuloTurma(nome: string, totalTurmas: number): string {
+  const n = nome.trim();
+  if (totalTurmas <= 1 || /^turma\b/i.test(n)) return n;
+  const turno = normalizarBusca(n);
+  if (turno === 'manha' || turno === 'tarde' || turno === 'noite') return `Turma da ${n.toLowerCase()}`;
+  return `Turma ${n}`;
+}
+
+/**
+ * Distribuição do bloco "ENCONTROS" no verso: até 4 quadros numa linha (como o modelo); de 5 a 10, linhas de até
+ * 5 quadros, equilibradas; acima de 10, lista compacta em 2 colunas.
+ */
+export function gradeEncontros(
+  n: number
+): { modo: 'quadros'; porLinha: number; linhas: number } | { modo: 'lista'; porColuna: number } {
+  if (n > 10) return { modo: 'lista', porColuna: Math.ceil(n / 2) };
+  if (n <= 4) return { modo: 'quadros', porLinha: 4, linhas: 1 };
+  const linhas = Math.ceil(n / 5);
+  return { modo: 'quadros', porLinha: Math.ceil(n / linhas), linhas };
+}
+
+/** "1º ENCONTRO". */
+export function rotuloEncontro(ordem: number): string {
+  return `${ordem}º ENCONTRO`;
+}
+
 export function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? nome;
 }

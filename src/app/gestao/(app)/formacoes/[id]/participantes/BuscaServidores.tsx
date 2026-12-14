@@ -5,7 +5,17 @@ import { CircleAlert, Search, UserPlus } from 'lucide-react';
 import { pesquisarServidores, vincular, type ServidorEncontrado } from '@/lib/acoes/gestao';
 import { useAvisar } from '@/components/Avisos';
 
-export function BuscaServidores({ formacaoId, encerrada }: { formacaoId: string; encerrada: boolean }) {
+type Turma = { id: string; nome: string; horaInicio: string; horaFim: string };
+
+export function BuscaServidores({
+  formacaoId,
+  encerrada,
+  turmas
+}: {
+  formacaoId: string;
+  encerrada: boolean;
+  turmas: Turma[];
+}) {
   const [q, setQ] = useState('');
   const [resBruto, setRes] = useState<ServidorEncontrado[] | null>(null);
   // Resultados só valem enquanto houver pelo menos 2 caracteres digitados.
@@ -14,11 +24,12 @@ export function BuscaServidores({ formacaoId, encerrada }: { formacaoId: string;
   const [vinculando, setVinculando] = useState<string | null>(null);
   const avisar = useAvisar();
 
-  async function vincularServidor(s: ServidorEncontrado) {
+  async function vincularServidor(s: ServidorEncontrado, turmaId: string) {
     setVinculando(s.id);
     const dados = new FormData();
     dados.set('formacaoId', formacaoId);
     dados.set('servidorId', s.id);
+    dados.set('turmaId', turmaId);
     const r = await vincular(null, dados);
     setVinculando(null);
     avisar?.(r);
@@ -46,6 +57,7 @@ export function BuscaServidores({ formacaoId, encerrada }: { formacaoId: string;
           <p className="pequeno texto-3">
             A busca consulta a base de servidores da SEMED. Ao vincular, o acesso ao portal é liberado e o aviso vai
             para o e-mail institucional.
+            {turmas.length > 1 ? ' Com mais de uma turma, cada resultado mostra um botão por turma.' : ''}
           </p>
         </div>
         {encerrada ? (
@@ -101,16 +113,29 @@ export function BuscaServidores({ formacaoId, encerrada }: { formacaoId: string;
                     <span className="num pequeno texto-2">{s.cpfMascara}</span>
                     {s.matricula ? <span className="num pequeno texto-2">Mat. {s.matricula}</span> : null}
                     <span className="pequeno texto-3 email">{s.email}</span>
-                    <button
-                      type="button"
-                      className="botao botao-primario botao-pequeno"
-                      aria-label={`Vincular ${s.nome}`}
-                      disabled={vinculando !== null}
-                      aria-busy={vinculando === s.id}
-                      onClick={() => vincularServidor(s)}
-                    >
-                      <UserPlus size={15} aria-hidden="true" /> {vinculando === s.id ? 'Vinculando…' : 'Vincular'}
-                    </button>
+                    <span className="linha g6 acoes-vincular">
+                      {turmas.map(t => {
+                        const rotulo = turmas.length > 1 ? `Vincular · ${t.nome}` : 'Vincular';
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className="botao botao-primario botao-pequeno"
+                            aria-label={
+                              turmas.length > 1
+                                ? `Vincular ${s.nome} à turma ${t.nome} (${t.horaInicio} às ${t.horaFim})`
+                                : `Vincular ${s.nome}`
+                            }
+                            title={`${t.horaInicio} às ${t.horaFim}`}
+                            disabled={vinculando !== null}
+                            aria-busy={vinculando === s.id}
+                            onClick={() => vincularServidor(s, t.id)}
+                          >
+                            <UserPlus size={15} aria-hidden="true" /> {vinculando === s.id ? 'Vinculando…' : rotulo}
+                          </button>
+                        );
+                      })}
+                    </span>
                   </li>
                 ))}
               </ul>

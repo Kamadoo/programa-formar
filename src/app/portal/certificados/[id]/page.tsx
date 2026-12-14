@@ -5,7 +5,7 @@ import { ArrowLeft, Download, ShieldCheck } from 'lucide-react';
 import { CertificadoPreview } from '@/components/certificado/CertificadoPreview';
 import { exigirServidor } from '@/lib/auth/sessao';
 import { dadosCertificado } from '@/lib/dominio/certificado-dados';
-import { dataBR } from '@/lib/dominio/regras';
+import { dataBR, datasDosEncontros, rotuloTurma } from '@/lib/dominio/regras';
 import { certificadoDoServidor, obterFormacao } from '@/lib/dominio/servico';
 import css from '../certificados.module.css';
 
@@ -63,6 +63,16 @@ export default async function Certificado({ params, searchParams }: PageProps<'/
             <div>
               <dt>Período</dt>
               <dd>{det.periodo}</dd>
+            </div>
+            <div className="largo">
+              <dt>Turma e horário</dt>
+              <dd>
+                {rotuloTurma(eu.turma.nome, det.turmas.length)} · {dados.horario}
+              </dd>
+            </div>
+            <div className="largo">
+              <dt>Dias dos encontros</dt>
+              <dd>{datasDosEncontros(dados.datasEncontros) || '—'}</dd>
             </div>
             <div>
               <dt>Emissão</dt>

@@ -2,6 +2,7 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, schema, type Tx } from '@/db';
+import type { AgendaCertificado } from '@/db/schema';
 import { auditar } from '@/lib/auditoria';
 import { enviarTexto, site } from '@/lib/email';
 import { textoCertificado, textoCertificadoRecusado, textoVinculo } from '@/lib/email-textos';
@@ -13,6 +14,10 @@ import {
   codigoValidacao,
   dataBR,
   FREQ_CONFERENCIA,
+  HORARIO_PADRAO,
+  horarioTexto,
+  NOME_TURMA_UNICA,
+  rotuloTurma,
   frequenciaPct,
   pctTexto,
   periodo,
@@ -42,6 +47,7 @@ export type ResumoFormacao = {
   vinculados: number;
   liberados: number;
   conferencia: number;
+  turmas: { nome: string; horaInicio: string; horaFim: string }[];
 };
 
 export async function listarFormacoes(): Promise<ResumoFormacao[]> {
@@ -57,6 +63,11 @@ export async function listarFormacoes(): Promise<ResumoFormacao[]> {
     .select({ formacaoId: s.participacao.formacaoId, status: s.participacao.status })
     .from(s.participacao)
     .where(inArray(s.participacao.formacaoId, ids));
+  const turmas = await d
+    .select()
+    .from(s.turma)
+    .where(inArray(s.turma.formacaoId, ids))
+    .orderBy(asc(s.turma.ordem), asc(s.turma.criadoEm));
 
   return forms.map(f => {
     const e = encs.filter(x => x.formacaoId === f.id);
@@ -73,7 +84,10 @@ export async function listarFormacoes(): Promise<ResumoFormacao[]> {
       periodo: periodo(e.map(x => x.data)),
       vinculados: p.length,
       liberados: p.filter(x => certificadoLiberado(x.status)).length,
-      conferencia: p.filter(x => x.status === 'em_conferencia').length
+      conferencia: p.filter(x => x.status === 'em_conferencia').length,
+      turmas: turmas
+        .filter(t => t.formacaoId === f.id)
+        .map(t => ({ nome: t.nome, horaInicio: t.horaInicio, horaFim: t.horaFim }))
     };
   });
 }
@@ -101,9 +115,12 @@ export type LinhaParticipante = {
   totalPresencas: number;
   freqPct: number;
   cargaCumprida: number;
-  certificado: { id: string; codigo: string; dataEmissao: string } | null;
+  certificado: { id: string; codigo: string; dataEmissao: string; agenda: AgendaCertificado | null } | null;
   motivoRecusa: string | null;
+  turma: TurmaFormacao;
 };
+
+export type TurmaFormacao = { id: string; nome: string; horaInicio: string; horaFim: string; ordem: number };
 
 export async function obterFormacao(id: string) {
   const d = await db();
@@ -114,6 +131,18 @@ export async function obterFormacao(id: string) {
     .from(s.encontro)
     .where(eq(s.encontro.formacaoId, id))
     .orderBy(asc(s.encontro.ordem));
+  const turmasDb = await d
+    .select()
+    .from(s.turma)
+    .where(eq(s.turma.formacaoId, id))
+    .orderBy(asc(s.turma.ordem), asc(s.turma.criadoEm));
+  const turmas: TurmaFormacao[] = turmasDb.map(t => ({
+    id: t.id,
+    nome: t.nome,
+    horaInicio: t.horaInicio,
+    horaFim: t.horaFim,
+    ordem: t.ordem
+  }));
   const parts = await d
     .select({
       p: s.participacao,
@@ -169,8 +198,11 @@ export async function obterFormacao(id: string) {
       totalPresencas: total,
       freqPct: frequenciaPct(total, n),
       cargaCumprida: cargaCumprida(cargaTotal, total, n),
-      certificado: c ? { id: c.id, codigo: c.codigoValidacao, dataEmissao: c.dataEmissao } : null,
-      motivoRecusa: p.motivoRecusa
+      certificado: c
+        ? { id: c.id, codigo: c.codigoValidacao, dataEmissao: c.dataEmissao, agenda: c.agenda ?? null }
+        : null,
+      motivoRecusa: p.motivoRecusa,
+      turma: turmas.find(t => t.id === p.turmaId) ?? turmas[0]
     };
   });
 
@@ -178,6 +210,7 @@ export async function obterFormacao(id: string) {
     formacao: f,
     modelo: modelo ?? null,
     encontros,
+    turmas: turmas.map(t => ({ ...t, vinculados: participantes.filter(p => p.turma?.id === t.id).length })),
     participantes,
     cargaTotal,
     totalEncontros: n,
@@ -271,6 +304,14 @@ export async function criarFormacao(dados: DadosFormacao, gestorId: string) {
       .insert(s.formacao)
       .values({ ...dados, modeloCertificadoId: modelo?.id ?? null, criadoPor: gestorId })
       .returning({ id: s.formacao.id });
+    // Toda formação nasce com uma turma; o gestor ajusta o horário ou acrescenta turmas na tela da formação.
+    await tx.insert(s.turma).values({
+      formacaoId: f.id,
+      nome: NOME_TURMA_UNICA,
+      horaInicio: HORARIO_PADRAO.inicio,
+      horaFim: HORARIO_PADRAO.fim,
+      ordem: 1
+    });
     await auditar(
       {
         atorTipo: 'gestor',
@@ -388,12 +429,21 @@ export async function removerEncontro(formacaoId: string, encontroId: string, ge
   });
 }
 
-export async function vincularServidor(formacaoId: string, servidorId: string, gestorId: string) {
+export async function vincularServidor(
+  formacaoId: string,
+  servidorId: string,
+  turmaId: string | null,
+  gestorId: string
+) {
   const d = await db();
   return d.transaction(async tx => {
     const f = await travarFormacao(tx, formacaoId);
     if (f.status === 'encerrada')
       throw new ErroNegocio('A formação já foi encerrada. Adicione um encontro para reabri-la.');
+    const turmas = await turmasDa(tx, formacaoId);
+    // Sem turma escolhida só vale quando a formação tem uma turma só.
+    const t = turmaId ? turmas.find(x => x.id === turmaId) : turmas.length === 1 ? turmas[0] : undefined;
+    if (!t) throw new ErroNegocio(turmas.length > 1 ? 'Escolha a turma do servidor.' : 'Turma não encontrada.');
     const [sv] = await tx
       .select()
       .from(s.servidor)
@@ -406,13 +456,21 @@ export async function vincularServidor(formacaoId: string, servidorId: string, g
       .where(and(eq(s.participacao.formacaoId, formacaoId), eq(s.participacao.servidorId, servidorId)))
       .limit(1);
     if (ja.length) throw new ErroNegocio(`${sv.nomeCompleto} já está vinculado(a) a esta formação.`);
-    await tx.insert(s.participacao).values({ formacaoId, servidorId, vinculadoPor: gestorId });
+    await tx.insert(s.participacao).values({ formacaoId, servidorId, turmaId: t.id, vinculadoPor: gestorId });
     await tx.insert(s.usuarioPortal).values({ servidorId }).onConflictDoNothing();
     const [conta] = await tx.select().from(s.usuarioPortal).where(eq(s.usuarioPortal.servidorId, servidorId)).limit(1);
     const situacao = conta?.primeiroAcessoEm ? 'ativo' : !sv.cpfHash ? 'sem_cpf' : 'primeiro_acesso';
     await enviarTexto(
       sv.emailInstitucional,
-      textoVinculo({ nome: sv.nomeCompleto, titulo: f.titulo, situacao }, site()),
+      textoVinculo(
+        {
+          nome: sv.nomeCompleto,
+          titulo: f.titulo,
+          situacao,
+          turma: `${rotuloTurma(t.nome, turmas.length)} · ${horarioTexto(t.horaInicio, t.horaFim)}`
+        },
+        site()
+      ),
       tx
     );
     await auditar(
@@ -422,11 +480,11 @@ export async function vincularServidor(formacaoId: string, servidorId: string, g
         acao: 'vincular',
         entidade: 'formacao',
         entidadeId: formacaoId,
-        detalhes: { servidorId }
+        detalhes: { servidorId, turmaId: t.id }
       },
       tx
     );
-    return sv.nomeCompleto;
+    return { nome: sv.nomeCompleto, turma: t, totalTurmas: turmas.length };
   });
 }
 
@@ -635,6 +693,149 @@ export async function decidirConferencia(
 /* Recalcular status e emitir/revogar certificados                       */
 /* ------------------------------------------------------------------ */
 
+async function turmasDa(tx: Tx, formacaoId: string) {
+  return tx
+    .select()
+    .from(s.turma)
+    .where(eq(s.turma.formacaoId, formacaoId))
+    .orderBy(asc(s.turma.ordem), asc(s.turma.criadoEm));
+}
+
+/* ------------------------------------------------------------------ */
+/* Turmas e horários                                                    */
+/* ------------------------------------------------------------------ */
+
+export type DadosTurma = { nome: string; horaInicio: string; horaFim: string };
+
+function conferirNomeTurma(turmas: { id: string; nome: string }[], nome: string, exceto?: string) {
+  const chave = (x: string) => x.trim().toLocaleLowerCase('pt-BR');
+  if (turmas.some(t => t.id !== exceto && chave(t.nome) === chave(nome)))
+    throw new ErroNegocio(`Já existe uma turma “${nome}” nesta formação.`);
+}
+
+export async function adicionarTurma(formacaoId: string, dados: DadosTurma, gestorId: string) {
+  const d = await db();
+  await d.transaction(async tx => {
+    await travarFormacao(tx, formacaoId);
+    const turmas = await turmasDa(tx, formacaoId);
+    conferirNomeTurma(turmas, dados.nome);
+    if (turmas.length >= 10) throw new ErroNegocio('Limite de 10 turmas por formação.');
+    const ordem = Math.max(0, ...turmas.map(t => t.ordem)) + 1;
+    const [t] = await tx
+      .insert(s.turma)
+      .values({ formacaoId, ...dados, ordem })
+      .returning({ id: s.turma.id });
+    await auditar(
+      {
+        atorTipo: 'gestor',
+        atorId: gestorId,
+        acao: 'adicionar_turma',
+        entidade: 'formacao',
+        entidadeId: formacaoId,
+        detalhes: { turmaId: t.id, ...dados }
+      },
+      tx
+    );
+  });
+}
+
+/**
+ * Edita nome e horário da turma. Certificados já emitidos guardam o horário da emissão e não mudam;
+ * os próximos (e as telas) passam a mostrar o horário novo.
+ */
+export async function editarTurma(formacaoId: string, turmaId: string, dados: DadosTurma, gestorId: string) {
+  const d = await db();
+  await d.transaction(async tx => {
+    await travarFormacao(tx, formacaoId);
+    const turmas = await turmasDa(tx, formacaoId);
+    const t = turmas.find(x => x.id === turmaId);
+    if (!t) throw new ErroNegocio('Turma não encontrada.');
+    conferirNomeTurma(turmas, dados.nome, turmaId);
+    await tx.update(s.turma).set(dados).where(eq(s.turma.id, turmaId));
+    await auditar(
+      {
+        atorTipo: 'gestor',
+        atorId: gestorId,
+        acao: 'editar_turma',
+        entidade: 'formacao',
+        entidadeId: formacaoId,
+        detalhes: {
+          turmaId,
+          de: { nome: t.nome, horaInicio: t.horaInicio, horaFim: t.horaFim },
+          para: dados
+        }
+      },
+      tx
+    );
+  });
+}
+
+/** Remove uma turma sem ninguém vinculado (a formação precisa continuar com pelo menos uma). */
+export async function removerTurma(formacaoId: string, turmaId: string, gestorId: string) {
+  const d = await db();
+  return d.transaction(async tx => {
+    await travarFormacao(tx, formacaoId);
+    const turmas = await turmasDa(tx, formacaoId);
+    const t = turmas.find(x => x.id === turmaId);
+    if (!t) throw new ErroNegocio('Turma não encontrada.');
+    if (turmas.length <= 1) throw new ErroNegocio('A formação precisa ter pelo menos uma turma.');
+    const [v] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(s.participacao)
+      .where(eq(s.participacao.turmaId, turmaId));
+    if (v.n > 0)
+      throw new ErroNegocio(
+        `A turma “${t.nome}” tem ${v.n} servidor(es) vinculado(s). Troque a turma deles antes de remover.`
+      );
+    await tx.delete(s.turma).where(eq(s.turma.id, turmaId));
+    await auditar(
+      {
+        atorTipo: 'gestor',
+        atorId: gestorId,
+        acao: 'remover_turma',
+        entidade: 'formacao',
+        entidadeId: formacaoId,
+        detalhes: { turmaId, nome: t.nome }
+      },
+      tx
+    );
+    return t.nome;
+  });
+}
+
+/** Troca a turma de um participante. Se já houver certificado, ele é reemitido com o horário novo. */
+export async function trocarTurma(formacaoId: string, participacaoId: string, turmaId: string, gestorId: string) {
+  const d = await db();
+  return d.transaction(async tx => {
+    await travarFormacao(tx, formacaoId);
+    const turmas = await turmasDa(tx, formacaoId);
+    const t = turmas.find(x => x.id === turmaId);
+    if (!t) throw new ErroNegocio('Turma não encontrada.');
+    const [p] = await tx
+      .select({ id: s.participacao.id, turmaId: s.participacao.turmaId, nome: s.servidor.nomeCompleto })
+      .from(s.participacao)
+      .innerJoin(s.servidor, eq(s.servidor.id, s.participacao.servidorId))
+      .where(and(eq(s.participacao.id, participacaoId), eq(s.participacao.formacaoId, formacaoId)))
+      .limit(1);
+    if (!p) throw new ErroNegocio('Participante não encontrado.');
+    if (p.turmaId === turmaId) return { nome: p.nome, turma: t, totalTurmas: turmas.length, mudou: false };
+    await tx.update(s.participacao).set({ turmaId }).where(eq(s.participacao.id, participacaoId));
+    await auditar(
+      {
+        atorTipo: 'gestor',
+        atorId: gestorId,
+        acao: 'trocar_turma',
+        entidade: 'participacao',
+        entidadeId: participacaoId,
+        detalhes: { de: p.turmaId, para: turmaId }
+      },
+      tx
+    );
+    await recalcular(tx, formacaoId, gestorId, [participacaoId]);
+    return { nome: p.nome, turma: t, totalTurmas: turmas.length, mudou: true };
+  });
+}
+
 async function travarFormacao(tx: Tx, formacaoId: string) {
   // SELECT … FOR UPDATE serializa alterações concorrentes na mesma formação.
   const [f] = await tx.select().from(s.formacao).where(eq(s.formacao.id, formacaoId)).for('update').limit(1);
@@ -642,7 +843,11 @@ async function travarFormacao(tx: Tx, formacaoId: string) {
   return f;
 }
 
-export async function recalcular(tx: Tx, formacaoId: string, atorId: string | null) {
+/**
+ * Recalcula status e certificados da formação. `reemitir`: participações cujo certificado ativo deve ser
+ * reemitido mesmo sem mudança de carga (ex.: troca de turma, que muda o horário impresso).
+ */
+export async function recalcular(tx: Tx, formacaoId: string, atorId: string | null, reemitir: string[] = []) {
   const [f] = await tx.select().from(s.formacao).where(eq(s.formacao.id, formacaoId)).limit(1);
   const encs = await tx
     .select()
@@ -659,6 +864,7 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
   const freqMin = Number(f.freqMinima);
   const total = f.cargaPresencialH + f.cargaEstudoH;
   const ultimaData = encs.length ? encs[encs.length - 1].data : hojeISO();
+  const turmas = await turmasDa(tx, formacaoId);
 
   const parts = await tx
     .select({ p: s.participacao, sv: s.servidor })
@@ -725,8 +931,19 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
     const freq = frequenciaPct(presentes, n);
 
     if (certificadoLiberado(novo)) {
-      if (ativo && ativo.cargaCumpridaH === horas && ativo.frequenciaPct === freq) continue;
-      if (ativo) await revogar(tx, ativo.id, 'Reemitido após correção de presença', atorId);
+      const trocaTurma = reemitir.includes(p.id);
+      if (ativo && ativo.cargaCumpridaH === horas && ativo.frequenciaPct === freq && !trocaTurma) continue;
+      if (ativo)
+        await revogar(
+          tx,
+          ativo.id,
+          trocaTurma ? 'Reemitido após troca de turma' : 'Reemitido após correção de presença',
+          atorId
+        );
+      const t = turmas.find(x => x.id === p.turmaId) ?? turmas[0];
+      const agenda: AgendaCertificado | null = t
+        ? { datas: encs.map(e => e.data), horaInicio: t.horaInicio, horaFim: t.horaFim }
+        : null;
       const dataEmissao = novo === 'liberado_validado' ? hojeISO() : ultimaData;
       const codigo = await novoCodigo(tx, f.prefixoCodigo, formacaoId, Number(dataEmissao.slice(0, 4)));
       const [c] = await tx
@@ -736,7 +953,8 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
           codigoValidacao: codigo,
           cargaCumpridaH: horas,
           frequenciaPct: freq,
-          dataEmissao
+          dataEmissao,
+          agenda
         })
         .returning({ id: s.certificado.id });
       await auditar(
@@ -752,7 +970,17 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
       );
       await enviarTexto(
         sv.emailInstitucional,
-        textoCertificado({ nome: sv.nomeCompleto, titulo: f.titulo, horas, codigo, reemitido: Boolean(ativo) }, site()),
+        textoCertificado(
+          {
+            nome: sv.nomeCompleto,
+            titulo: f.titulo,
+            horas,
+            codigo,
+            reemitido: Boolean(ativo),
+            motivo: trocaTurma ? 'turma' : 'presenca'
+          },
+          site()
+        ),
         tx
       );
     } else if (ativo) {

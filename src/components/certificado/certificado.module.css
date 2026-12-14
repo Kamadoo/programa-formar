@@ -113,7 +113,11 @@
   line-height: 1.9cqw;
 }
 .modulo {
-  min-height: 13.3cqw;
+  min-height: 7.16cqw;
+}
+/* Com o bloco de encontros, o conteúdo para antes dele (680 pt do modelo). */
+.modulosComEncontros {
+  height: 24.3cqw;
 }
 .moduloCompacto {
   margin-bottom: 1cqw;
@@ -143,4 +147,69 @@
   font-size: 0.78cqw;
   line-height: 1.2;
   color: #6e6a6b;
+}
+
+/* Bloco "ENCONTROS" (modelo: título em 692,9 pt; quadros de 263,9 × 98,4 pt a partir de 728,3 pt). */
+.encTitulo {
+  top: 48.37cqw;
+  left: 12.8cqw;
+  font-size: 1.198cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fd0081;
+}
+.encQuadros,
+.encLista {
+  position: absolute;
+  top: 50.58cqw;
+  left: 12.656cqw;
+  width: 78.24cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.encQuadros {
+  display: grid;
+  grid-template-columns: repeat(var(--por-linha), 1fr);
+  column-gap: 1.646cqw;
+  row-gap: 0.694cqw;
+}
+.encQuadros li {
+  height: 6.833cqw;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.208cqw;
+  background: #fff;
+  border: max(1px, 0.069cqw) solid #fd0081;
+  border-radius: 0.683cqw;
+  line-height: 1.2;
+  text-align: center;
+}
+.encDuasLinhas li {
+  height: 5cqw;
+  border-radius: 0.5cqw;
+}
+.encRotulo {
+  font-size: 0.833cqw;
+  font-weight: 700;
+  color: #fd0081;
+}
+.encData {
+  font-size: 1.198cqw;
+  font-weight: 700;
+}
+.encHora {
+  font-size: 0.99cqw;
+}
+.encLista {
+  display: grid;
+  grid-template-rows: repeat(var(--por-coluna), var(--passo));
+  grid-auto-flow: column;
+  grid-template-columns: 39.17cqw 39.07cqw;
+  font-size: calc(var(--passo) * 0.58);
+  line-height: var(--passo);
+  padding-left: 0.14cqw;
 }

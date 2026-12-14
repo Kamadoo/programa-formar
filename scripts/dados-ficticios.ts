@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm';
 import { db, schema as s } from '@/db';
 import { cifrar, hashCpf } from '@/lib/cripto';
-import { mascararCpf, normalizarBusca } from '@/lib/dominio/regras';
+import { HORARIO_PADRAO, mascararCpf, NOME_TURMA_UNICA, normalizarBusca } from '@/lib/dominio/regras';
 import { recalcular } from '@/lib/dominio/servico';
 
 type Banco = Awaited<ReturnType<typeof db>>;
@@ -92,7 +92,9 @@ export type F = {
   datas: string[];
   modulos: string[];
   realizados: number;
-  part: [number, string][]; // índice na BASE (1-based) e presenças "1101…"
+  /** Turmas [nome, início, fim]; sem isso, "Turma única" no horário padrão. */
+  turmas?: [string, string, string][];
+  part: ([number, string] | [number, string, number])[]; // índice na BASE (1-based), presenças "1101…" e turma (0-based)
   conteudo: string;
   decisoes?: Record<number, 'recusado' | 'liberado_validado'>;
 };
@@ -101,7 +103,39 @@ const br = (d: string) => d.split('/').reverse().join('-');
 
 export const FORMACOES: F[] = [
   {
+    titulo: 'Curso Serra Clara e o Futuro da Educação',
+    curto: 'FuturoEducacao',
+    prefixo: 'PSCFUT',
+    eixo: 'Programa Formar · SEMED',
+    formador: 'Equipe SEMED',
+    local: 'Centro de Formação SEMED',
+    pres: 12,
+    est: 0,
+    turmas: [
+      ['Manhã', '07:00', '11:00'],
+      ['Tarde', '13:00', '16:00']
+    ],
+    datas: ['30/07/2026', '06/08/2026', '13/08/2026', '20/08/2026'],
+    modulos: [
+      'Abertura e contexto da rede · Serra Clara e o futuro da educação',
+      'Tecnologia e aprendizagem · Recursos digitais na rotina escolar',
+      'Práticas em sala de aula · Planejamento com tecnologia',
+      'Partilha e encerramento · Relatos das escolas e avaliação'
+    ],
+    realizados: 4,
+    part: [
+      [1, '1111', 0],
+      [2, '1111', 0],
+      [4, '1111', 0],
+      [9, '1110', 1],
+      [11, '1111', 1],
+      [10, '1111', 1]
+    ],
+    conteudo: ''
+  },
+  {
     titulo: 'CNCA – Formação de Supervisores – Matemática – 1º e 2º anos',
+    turmas: [['Turma única', '08:00', '12:00']],
     curto: 'MatematicaSupervisores',
     prefixo: 'CNCAMAT',
     eixo: 'Compromisso Nacional Criança Alfabetizada',
@@ -149,6 +183,7 @@ export const FORMACOES: F[] = [
   },
   {
     titulo: 'Educação Inclusiva na Prática – Anos Iniciais',
+    turmas: [['Turma única', '13:00', '16:00']],
     curto: 'EducacaoInclusiva',
     prefixo: 'INCL',
     eixo: 'Núcleo de Apoio à Inclusão · SEMED',
@@ -189,6 +224,7 @@ export const FORMACOES: F[] = [
   },
   {
     titulo: 'Pacto Mineiro da Alfabetização – Formação de Professores do 1º e 2º anos',
+    turmas: [['Turma única', '08:00', '12:00']],
     curto: 'PactoAlfabetizacao',
     prefixo: 'PACTO',
     eixo: 'Pacto Mineiro pela Alfabetização',
@@ -233,6 +269,7 @@ export const FORMACOES: F[] = [
   },
   {
     titulo: 'CNCA – Formação de Língua Portuguesa – 3º ao 5º anos',
+    turmas: [['Turma única', '08:00', '13:00']],
     curto: 'LinguaPortuguesa',
     prefixo: 'CNCALP',
     eixo: 'Compromisso Nacional Criança Alfabetizada',
@@ -332,11 +369,23 @@ export async function carregarFicticios(
           }))
         )
         .returning({ id: s.encontro.id });
-      for (const [idx, pres] of f.part) {
+      const turmas = await tx
+        .insert(s.turma)
+        .values(
+          (f.turmas ?? [[NOME_TURMA_UNICA, HORARIO_PADRAO.inicio, HORARIO_PADRAO.fim]]).map(([nome, ini, fim], i) => ({
+            formacaoId: fr.id,
+            nome,
+            horaInicio: ini,
+            horaFim: fim,
+            ordem: i + 1
+          }))
+        )
+        .returning({ id: s.turma.id });
+      for (const [idx, pres, t = 0] of f.part) {
         const servidorId = servidores[idx - 1].id;
         const [p] = await tx
           .insert(s.participacao)
-          .values({ formacaoId: fr.id, servidorId, vinculadoPor: gestorRow.id })
+          .values({ formacaoId: fr.id, servidorId, turmaId: turmas[t].id, vinculadoPor: gestorRow.id })
           .returning({ id: s.participacao.id });
         await tx.insert(s.usuarioPortal).values({ servidorId }).onConflictDoNothing();
         const vals = pres.split('').map((c, i) => ({

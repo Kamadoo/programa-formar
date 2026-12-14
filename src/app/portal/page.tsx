@@ -3,7 +3,16 @@ import Link from 'next/link';
 import { ArrowRight, CalendarClock, ChevronDown } from 'lucide-react';
 import { ChipParticipacao } from '@/components/Status';
 import { exigirServidor } from '@/lib/auth/sessao';
-import { certificadoLiberado, dataBR, minimoEncontros, pctTexto, primeiroNome } from '@/lib/dominio/regras';
+import {
+  certificadoLiberado,
+  dataBR,
+  horarioCurto,
+  horarioTexto,
+  minimoEncontros,
+  pctTexto,
+  primeiroNome,
+  rotuloTurma
+} from '@/lib/dominio/regras';
 import { formacoesDoServidor } from '@/lib/dominio/servico';
 import { hojeISO } from '@/lib/dominio/datas';
 import { INSTITUCIONAL } from '@/lib/institucional';
@@ -84,12 +93,16 @@ export default async function MeusCursos({ searchParams }: PageProps<'/portal'>)
             {visiveis.map(({ det, eu }) => {
               const proximo = det.encontros.find(e => !e.realizado);
               const min = minimoEncontros(det.totalEncontros, det.freqMinima);
+              const t = eu.turma;
               return (
                 <li key={det.formacao.id} className={`cartao ${css.curso}`}>
                   <div className={css.cursoCorpo}>
                     <div className="pilha g10">
                       <ChipParticipacao status={eu.status} portal />
                       <h3 className={css.cursoTitulo}>{det.formacao.titulo}</h3>
+                      <p className={`pequeno ${css.turma}`}>
+                        {rotuloTurma(t.nome, det.turmas.length)} · {horarioTexto(t.horaInicio, t.horaFim)}
+                      </p>
                       <p className="pequeno texto-3">
                         {det.formacao.formador} · {det.cargaTotal}h · {det.periodo}
                       </p>
@@ -112,7 +125,7 @@ export default async function MeusCursos({ searchParams }: PageProps<'/portal'>)
                     <p className={css.nota}>
                       <CalendarClock size={16} aria-hidden="true" />
                       {proximo.data >= hoje
-                        ? `Próximo encontro: ${dataBR(proximo.data)} · ${proximo.modulo}`
+                        ? `Próximo encontro: ${dataBR(proximo.data)}, das ${horarioTexto(t.horaInicio, t.horaFim)} · ${proximo.modulo}`
                         : `Encontro de ${dataBR(proximo.data)} aguardando o lançamento da presença pelo núcleo de formação.`}
                     </p>
                   ) : eu.status === 'em_conferencia' ? (
@@ -141,7 +154,10 @@ export default async function MeusCursos({ searchParams }: PageProps<'/portal'>)
                           return (
                             <li key={e.id}>
                               <span className="texto-3 num">E{e.ordem}</span>
-                              <span className="num">{dataBR(e.data)}</span>
+                              <span className="num">
+                                <span className="sem-quebra">{dataBR(e.data)}</span> ·{' '}
+                                <span className="sem-quebra">{horarioCurto(t.horaInicio, t.horaFim)}</span>
+                              </span>
                               <span>{e.modulo}</span>
                               {!e.realizado ? (
                                 <span className="chip">Agendado</span>

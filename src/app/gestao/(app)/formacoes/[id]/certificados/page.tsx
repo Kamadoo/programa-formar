@@ -6,7 +6,13 @@ import { CertificadoPreview } from '@/components/certificado/CertificadoPreview'
 import { Decisao } from '@/components/Decisao';
 import { ChipParticipacao } from '@/components/Status';
 import { dadosCertificado } from '@/lib/dominio/certificado-dados';
-import { certificadoLiberado, nomeArquivoCertificado } from '@/lib/dominio/regras';
+import {
+  certificadoLiberado,
+  datasDosEncontros,
+  horarioTexto,
+  nomeArquivoCertificado,
+  rotuloTurma
+} from '@/lib/dominio/regras';
 import { carregarFormacao } from '../dados';
 
 export const metadata: Metadata = { title: 'Certificados' };
@@ -65,7 +71,7 @@ export default async function Certificados({ params, searchParams }: PageProps<'
               <table className="tabela">
                 <thead>
                   <tr>
-                    <th scope="col">Servidor</th>
+                    <th scope="col">Servidor · turma</th>
                     <th scope="col" className="direita">
                       Frequência
                     </th>
@@ -90,6 +96,10 @@ export default async function Certificados({ params, searchParams }: PageProps<'
                         >
                           {x.nome}
                         </Link>
+                        <span className="pequeno texto-3 bloco">
+                          {rotuloTurma(x.turma.nome, d.turmas.length)} ·{' '}
+                          {horarioTexto(x.turma.horaInicio, x.turma.horaFim)}
+                        </span>
                       </td>
                       <td className="direita num">
                         {x.totalPresencas}/{d.totalEncontros} · {x.freqPct}%
@@ -128,6 +138,16 @@ export default async function Certificados({ params, searchParams }: PageProps<'
           <CertificadoPreview dados={dados} lado="frente" />
           <CertificadoPreview dados={dados} lado="verso" />
           <dl className="lista-dados">
+            <div className="largo">
+              <dt>Turma e horário</dt>
+              <dd>
+                {rotuloTurma(sel.turma.nome, d.turmas.length)} · {dados.horario}
+              </dd>
+            </div>
+            <div className="largo">
+              <dt>Dias dos encontros</dt>
+              <dd>{datasDosEncontros(dados.datasEncontros) || '—'}</dd>
+            </div>
             <div>
               <dt>Código</dt>
               <dd className="mono">{sel.certificado?.codigo ?? 'Gerado na emissão'}</dd>

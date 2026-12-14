@@ -20,6 +20,8 @@ type Linha = {
   participacaoId: string;
   nome: string;
   matricula: string | null;
+  /** "Manhã · 07:00 às 11:00". */
+  turma: string;
   status: StatusParticipacao;
   presencas: Record<string, boolean>;
 };
@@ -65,7 +67,7 @@ export function GradePresenca({
         <thead>
           <tr>
             <th scope="col" className={css.fixa}>
-              Servidor
+              Servidor · turma
             </th>
             {encontros.map(e => (
               <th key={e.id} scope="col" className="centro" title={e.modulo}>
@@ -91,6 +93,7 @@ export function GradePresenca({
                 <th scope="row" className={css.fixa}>
                   <div className="celula-nome">
                     <strong>{l.nome}</strong>
+                    <span>{l.turma}</span>
                     {l.matricula ? <span>Mat. {l.matricula}</span> : null}
                   </div>
                 </th>
