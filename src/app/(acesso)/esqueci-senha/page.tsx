@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <MoldeAcesso
       titulo="Criar nova senha"
-      subtitulo="Informe seu usuário. Enviaremos um código para o seu e-mail institucional. Equipe da gestão: peça ao administrador um novo acesso."
+      subtitulo="Informe seu usuário. Enviaremos um código para o e-mail da sua conta. Vale para o portal e para a gestão (usuário terminado em .gestao)."
       rodape={
         <>
           <Link href="/entrar">

@@ -8,6 +8,7 @@
  *   Quem tem as duas contas com o mesmo CPF ativa uma de cada vez: primeiro o portal, depois a gestão.
  * - Login: usuário + senha (sem aplicativo autenticador: o site só abre na rede interna).
  * - O CPF só é usado para ativar a conta e para lembrar o usuário; nunca para entrar.
+ * - Esqueci minha senha: usuário → código no e-mail → nova senha. Vale para o portal e para a gestão (usuário .gestao).
  * As respostas dos pedidos de código são sempre iguais, para não revelar quem está cadastrado.
  */
 import { randomInt } from 'node:crypto';
@@ -29,7 +30,10 @@ import {
 } from '@/lib/dominio/regras';
 import {
   consumirCodigoPrimeiroAcessoGestor,
+  consumirCodigoSenhaGestor,
   enviarCodigoPrimeiroAcessoGestor,
+  enviarCodigoSenhaGestor,
+  gestorAtivoPorUsuario,
   gestorAguardandoPrimeiroAcesso,
   gestorPorDocumento,
   iniciarPrimeiroAcessoGestor
@@ -297,6 +301,8 @@ export async function pedirCodigoSenha(_: Resultado, form: FormData): Promise<Re
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
   await registrarFalha(chave);
   await tempoMinimo(800, async () => {
+    const g = await gestorAtivoPorUsuario(usuario);
+    if (g) return enviarCodigoSenhaGestor(g);
     const r = await contaPorUsuario(usuario);
     if (!r || !r.conta.primeiroAcessoEm || r.sv.testeAte) return;
     await enviarCodigo(r.sv, 'redefinir_senha');
@@ -312,6 +318,8 @@ export async function redefinirSenhaComCodigo(_: Resultado, form: FormData): Pro
   if (problema) return falha(problema, { senha: problema });
   if (senha !== String(form.get('confirmacao') ?? ''))
     return falha('As senhas não são iguais.', { confirmacao: 'As senhas não são iguais.' });
+  const g = usuarioValido(usuario) ? await gestorAtivoPorUsuario(usuario) : null;
+  if (g) return redefinirSenhaGestor(g, codigo, senha);
   const r = usuarioValido(usuario) ? await contaPorUsuario(usuario) : null;
   const chave = 'codigo:' + (r?.sv.id ?? usuario);
   if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
@@ -332,6 +340,33 @@ export async function redefinirSenhaComCodigo(_: Resultado, form: FormData): Pro
   await avisarSenhaAlterada(r.sv.emailInstitucional, r.sv.nomeCompleto, 'portal');
   await encerrarTodasSessoes('servidor', r.sv.id);
   await encerrarSessao('servidor');
+  redirect('/entrar?senha=ok');
+}
+
+/** Nova senha de uma conta da gestão (o autenticador, se a conta usar, continua o mesmo). */
+async function redefinirSenhaGestor(
+  g: { id: string; nome: string; email: string },
+  codigo: string,
+  senha: string
+): Promise<Resultado> {
+  const chave = 'codigo-gestor:' + g.id;
+  if (await bloqueadoAte(chave)) return falha(MSG_BLOQUEIO);
+  if (!(await consumirCodigoSenhaGestor(g.id, codigo))) {
+    await registrarFalha(chave);
+    return falha('Código incorreto ou vencido. Confira o e-mail ou peça um novo código.', {
+      codigo: 'Código incorreto ou vencido.'
+    });
+  }
+  await limparFalhas(chave);
+  const d = await db();
+  await d
+    .update(s.gestor)
+    .set({ senhaHash: await gerarHashSenha(senha), senhaAlteradaEm: new Date() })
+    .where(eq(s.gestor.id, g.id));
+  await auditar({ atorTipo: 'gestor', atorId: g.id, acao: 'redefinir_senha', entidade: 'gestor', entidadeId: g.id });
+  await avisarSenhaAlterada(g.email, g.nome, 'gestao');
+  await encerrarTodasSessoes('gestor', g.id);
+  await encerrarSessao('gestor');
   redirect('/entrar?senha=ok');
 }
 
