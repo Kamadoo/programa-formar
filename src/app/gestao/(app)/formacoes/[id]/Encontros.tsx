@@ -60,7 +60,7 @@ function CamposConteudo({ prefixo, e, erros }: { prefixo: string; e?: Encontro; 
           size={5}
         />
         <span id={`${prefixo}-carga-dica`} className="sr-only">
-          Em branco: a carga presencial é dividida igualmente entre os encontros.
+          Em branco: a carga total é dividida igualmente entre os encontros.
         </span>
       </div>
     </>
@@ -134,7 +134,7 @@ function EditarEncontro({ formacaoId, e, admin }: { formacaoId: string; e: Encon
 export function Encontros({
   formacaoId,
   encontros,
-  cargaPresencialH,
+  cargaTotalH,
   horarios,
   admin = false
 }: {
@@ -142,11 +142,11 @@ export function Encontros({
   /** Horário de cada turma, já formatado ("Manhã 07:00–11:00 · Tarde 13:00–16:00"). */
   horarios: string;
   encontros: Encontro[];
-  cargaPresencialH: number;
+  cargaTotalH: number;
   admin?: boolean;
 }) {
   const ultimo = encontros.at(-1);
-  const cargas = cargasEncontros(encontros, cargaPresencialH);
+  const cargas = cargasEncontros(encontros, cargaTotalH);
   const soma = cargas.reduce((t, c) => t + c, 0);
   const modulos = [...new Set(encontros.map(e => e.modulo))];
   return (
@@ -164,10 +164,10 @@ export function Encontros({
           <option key={m} value={m} />
         ))}
       </datalist>
-      {encontros.length && Math.abs(soma - cargaPresencialH) > 0.05 ? (
+      {encontros.length && Math.abs(soma - cargaTotalH) > 0.05 ? (
         <p className="cartao-corpo aviso aviso-alerta pequeno">
-          A soma das cargas dos encontros ({horasTexto(soma)}h) é diferente da carga presencial da formação (
-          {cargaPresencialH}h). Confira as cargas dos encontros ou a carga presencial.
+          A soma das cargas dos encontros ({horasTexto(soma)}h) é diferente da carga total da formação ({cargaTotalH}h).
+          Confira as cargas dos encontros ou a carga total.
         </p>
       ) : null}
       {encontros.length ? (

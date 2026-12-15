@@ -54,6 +54,6 @@ export function modulosDaFormacao(det: DetalheFormacao) {
       topico: e.topico,
       cargaH: e.cargaH == null ? null : Number(e.cargaH)
     })),
-    f.cargaPresencialH
+    f.cargaPresencialH + f.cargaEstudoH
   );
 }

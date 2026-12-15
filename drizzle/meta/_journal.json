@@ -134,6 +134,13 @@
       "when": 1797273923992,
       "tag": "0018_turmas",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797356350783,
+      "tag": "0019_carga_total",
+      "breakpoints": true
     }
   ]
 }

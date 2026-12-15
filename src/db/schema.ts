@@ -263,7 +263,7 @@ export const encontro = pgTable(
     data: date('data').notNull(),
     modulo: text('modulo').notNull(),
     topico: text('topico').notNull().default(''),
-    // Horas do encontro; vazio = carga presencial dividida igualmente entre os encontros sem carga própria.
+    // Horas do encontro; vazio = carga total dividida igualmente entre os encontros sem carga própria.
     cargaH: numeric('carga_h', { precision: 5, scale: 1 }),
     realizado: boolean('realizado').notNull().default(false),
     lancadoPor: uuid('lancado_por').references(() => gestor.id),
