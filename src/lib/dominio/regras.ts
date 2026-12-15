@@ -271,13 +271,13 @@ export function horasTexto(h: number): string {
 }
 
 /**
- * Carga de cada encontro: a informada nele; sem informação, a carga presencial dividida igualmente entre os
+ * Carga de cada encontro: a informada nele; sem informação, a carga total da formação dividida igualmente entre os
  * encontros que não têm carga própria.
  */
-export function cargasEncontros(encontros: { cargaH: number | null }[], cargaPresencialH: number): number[] {
+export function cargasEncontros(encontros: { cargaH: number | null }[], cargaTotalH: number): number[] {
   const definida = encontros.reduce((t, e) => t + (e.cargaH ?? 0), 0);
   const semCarga = encontros.filter(e => e.cargaH == null).length;
-  const resto = semCarga ? Math.max(0, cargaPresencialH - definida) / semCarga : 0;
+  const resto = semCarga ? Math.max(0, cargaTotalH - definida) / semCarga : 0;
   return encontros.map(e => e.cargaH ?? resto);
 }
 
@@ -285,8 +285,8 @@ export function cargasEncontros(encontros: { cargaH: number | null }[], cargaPre
  * Conteúdo programático montado a partir dos encontros (verso do certificado): módulos na ordem em que aparecem,
  * tópicos sem repetição, com a carga somada de cada um.
  */
-export function conteudoDosEncontros(encontros: EncontroConteudo[], cargaPresencialH: number): Modulo[] {
-  const cargas = cargasEncontros(encontros, cargaPresencialH);
+export function conteudoDosEncontros(encontros: EncontroConteudo[], cargaTotalH: number): Modulo[] {
+  const cargas = cargasEncontros(encontros, cargaTotalH);
   const chave = (s: string) => normalizarBusca(s);
   const mods: (Modulo & { cargaH: number; cargasItens: number[] })[] = [];
   encontros.forEach((e, i) => {

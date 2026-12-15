@@ -86,8 +86,8 @@ export async function relatorioFormacoes(filtro: { ano: number | null; situacao:
     const p = parts.filter(x => x.formacaoId === f.id);
     const pset = new Set(p.map(x => x.id));
     const c = certs.filter(x => pset.has(x.participacaoId));
-    // Carga presencial: é a que entra no certificado.
-    const cargaTotal = f.cargaPresencialH;
+    // Carga total (presencial + estudo): é a que entra no certificado.
+    const cargaTotal = f.cargaPresencialH + f.cargaEstudoH;
     for (const x of p) servidores.add(x.servidorId);
     linhas.push({
       id: f.id,

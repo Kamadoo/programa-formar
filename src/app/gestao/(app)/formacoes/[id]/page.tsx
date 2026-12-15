@@ -66,7 +66,7 @@ export default async function DadosFormacao({ params, searchParams }: PageProps<
           admin={admin}
           horarios={horarios}
           formacaoId={f.id}
-          cargaPresencialH={f.cargaPresencialH}
+          cargaTotalH={f.cargaPresencialH + f.cargaEstudoH}
           encontros={d.encontros.map(e => ({
             id: e.id,
             ordem: e.ordem,
@@ -96,12 +96,8 @@ export default async function DadosFormacao({ params, searchParams }: PageProps<
             {[
               ['{nome_completo}', 'Base de servidores', exemplo.nome],
               ['{formacao}', 'Nome da formação', f.titulo],
-              ['{carga_total}', 'Carga presencial executada (verso)', `${exemplo.cargaCumprida}h`],
-              [
-                '{carga_cumprida}',
-                'Presenças × carga por encontro (presencial ÷ encontros)',
-                `${exemplo.cargaCumprida}h`
-              ],
+              ['{carga_total}', 'Carga total executada (verso)', `${exemplo.cargaCumprida}h`],
+              ['{carga_cumprida}', 'Presenças × carga por encontro (total ÷ encontros)', `${exemplo.cargaCumprida}h`],
               ['{periodo}', 'Encontros', d.periodo],
               ['{datas_dos_encontros}', 'Encontros (frente)', datasDosEncontros(datas) || '—'],
               [

@@ -174,8 +174,8 @@ export async function obterFormacao(id: string) {
 
   const n = encontros.length;
   const cargaTotal = f.cargaPresencialH + f.cargaEstudoH;
-  // Carga do certificado: só a presencial (carga por encontro = presencial ÷ nº de encontros).
-  const cargaCertificado = f.cargaPresencialH;
+  // Carga do certificado: a total (presencial + estudo); carga por encontro = total ÷ nº de encontros.
+  const cargaCertificado = cargaTotal;
   const realizados = new Set(encontros.filter(e => e.realizado).map(e => e.id));
 
   const participantes: LinhaParticipante[] = parts.map(({ p, sv }) => {
@@ -865,8 +865,8 @@ export async function recalcular(tx: Tx, formacaoId: string, atorId: string | nu
   }
   const encerrada = st === 'encerrada';
   const freqMin = Number(f.freqMinima);
-  // Só a carga presencial entra no certificado (presenças × presencial ÷ nº de encontros).
-  const total = f.cargaPresencialH;
+  // A carga total (presencial + estudo) entra no certificado: presenças × total ÷ nº de encontros.
+  const total = f.cargaPresencialH + f.cargaEstudoH;
   const ultimaData = encs.length ? encs[encs.length - 1].data : hojeISO();
   const turmas = await turmasDa(tx, formacaoId);
 
@@ -1080,7 +1080,7 @@ export async function validarCodigoPublico(codigo: string) {
       nome: s.servidor.nomeCompleto,
       formacao: s.formacao.titulo,
       formacaoId: s.formacao.id,
-      cargaTotal: s.formacao.cargaPresencialH
+      cargaTotal: sql<number>`${s.formacao.cargaPresencialH} + ${s.formacao.cargaEstudoH}`
     })
     .from(s.certificado)
     .innerJoin(s.participacao, eq(s.participacao.id, s.certificado.participacaoId))

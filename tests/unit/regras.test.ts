@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aindaPodeAtingir,
   atingiuMinima,
+  cargasEncontros,
   conteudoDosEncontros,
   FREQ_CONFERENCIA,
   horasTexto,
@@ -253,5 +254,16 @@ describe('turmas, dias e horários', () => {
     expect(gradeEncontros(10)).toEqual({ modo: 'quadros', porLinha: 5, linhas: 2 });
     expect(gradeEncontros(7)).toEqual({ modo: 'quadros', porLinha: 4, linhas: 2 });
     expect(gradeEncontros(11)).toEqual({ modo: 'lista', porColuna: 6 });
+  });
+});
+
+describe('carga do certificado (total = presencial + estudo)', () => {
+  it('divide a carga total entre os encontros e conta as presenças', () => {
+    // 8h presenciais + 8h de estudo, 4 encontros: 4h por encontro, 16h com presença total.
+    expect(cargasEncontros([{ cargaH: null }, { cargaH: null }, { cargaH: null }, { cargaH: null }], 8 + 8)).toEqual([
+      4, 4, 4, 4
+    ]);
+    expect(cargaCumprida(8 + 8, 4, 4)).toBe(16);
+    expect(cargaCumprida(8 + 8, 3, 4)).toBe(12);
   });
 });

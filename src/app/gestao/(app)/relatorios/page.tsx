@@ -105,7 +105,7 @@ export default async function Relatorios({ searchParams }: PageProps<'/gestao/re
                     Encontros
                   </th>
                   <th scope="col" className="direita">
-                    Carga presencial
+                    Carga total
                   </th>
                   <th scope="col" className="direita">
                     Horas executadas
